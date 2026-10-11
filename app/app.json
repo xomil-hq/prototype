@@ -1,0 +1,3 @@
+{"expo":{"name":"6Flames","slug":"6flames","scheme":"sixflames","orientation":"portrait","userInterfaceStyle":"light",
+"ios":{"supportsTablet":true},"android":{"adaptiveIcon":{"backgroundColor":"#521210"}},
+"web":{"bundler":"metro","output":"single"},"plugins":["expo-router"]}}
