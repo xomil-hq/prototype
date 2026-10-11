@@ -12,6 +12,8 @@ export function Screen({ children, bg = C.maroon, scroll = true, pad = 20, style
   return (
     <View style={{ flex: 1, backgroundColor: bg, alignItems: 'center' }}>
       <Body style={{ flex: 1, width: '100%', maxWidth: 480 }}
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={scroll ? { padding: pad, paddingTop: top + 16, paddingBottom: bottom + 24, flexGrow: 1 } : undefined}>
         {scroll ? children : <View style={[{ flex: 1, padding: pad, paddingTop: top + 16, paddingBottom: bottom + 16 }, style]}>{children}</View>}
       </Body>

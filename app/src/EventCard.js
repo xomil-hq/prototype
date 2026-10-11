@@ -1,16 +1,21 @@
 import React from 'react';
-import { View, Pressable } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { View, Pressable, Image } from 'react-native';
 import { H, T, Card } from './ui';
 import { fmtDate } from './api';
 import { C, R } from './theme';
 
+const EVENT_IMAGES = {
+  'Dinner and arcade': require('../assets/events/dinner-arcade.png'),
+  'Sip & Paint': require('../assets/events/sip-paint.png'),
+  'Pub Hopping': require('../assets/events/pub-hopping.png'),
+};
+
 export default function EventCard({ ev, onPress }) {
   return (
     <Card dark onPress={onPress} style={{ gap: 12 }}>
-      <View style={{ height: 135, borderRadius: R.s, backgroundColor: C.p700, alignItems: 'center', justifyContent: 'center' }}>
-        <Feather name="calendar" size={36} color={C.pink} />
-      </View>
+      {EVENT_IMAGES[ev.title] ? (
+        <Image source={EVENT_IMAGES[ev.title]} resizeMode="cover" style={{ height: 135, borderRadius: R.s, width: '100%' }} />
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <View style={{ flex: 1, gap: 8 }}>
           <H size={26} style={{ textAlign: 'left' }}>{ev.title}</H>

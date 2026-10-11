@@ -25,6 +25,10 @@ const auth = (req, res, next) => {
   catch { res.status(401).json({ error: 'Unauthorized' }); }
 };
 
+app.get('/health', wrap(async (req, res) => {
+  res.json({ ok: true, database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
+}));
+
 app.post('/auth/otp', wrap(async (req, res) => {
   const id = (req.body.id || '').trim().toLowerCase();
   if (!id) throw new Error('Phone or email required');
