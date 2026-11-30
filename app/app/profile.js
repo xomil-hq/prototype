@@ -9,18 +9,23 @@ import { C } from '../src/theme';
 
 const Label = ({ children }) => <T size={12} color={C.maroon} style={{ textAlign: 'left' }}>{children}</T>;
 const dark = { backgroundColor: C.maroon, borderColor: C.maroon, borderRadius: 8 };
+const SIGN_IN_HINT = "You sign in with this, so it can't be changed. Contact support if you need to update it.";
 
 // 10.02 Profile.
 export default function Profile() {
   const router = useRouter();
   const [f, setF] = useState({ name: '', phone: '', email: '', birthday: '' }), [busy, setBusy] = useState(false), [locked, setLocked] = useState(false);
-  useEffect(() => { api('/me').then(m => { setF({ name: m.name || '', phone: m.phone || '', email: m.email || '', birthday: m.birthday || '' }); setLocked(!!m.name); }).catch(() => {}); }, []);
+  const [loginWith, setLoginWith] = useState(''); // 'phone' | 'email': the contact used to sign in is locked
+  useEffect(() => { api('/me').then(m => { setF({ name: m.name || '', phone: m.phone || '', email: m.email || '', birthday: m.birthday || '' }); setLocked(!!m.name); setLoginWith(m.loginWith || ''); }).catch(() => {}); }, []);
   const set = k => v => setF({ ...f, [k]: v });
   const ok = f.name.trim() && f.phone.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.birthday);
   const go = async () => {
     setBusy(true);
-    const { name, ...rest } = f; // a saved name is locked, so it isn't sent again
-    try { await api('/me', { method: 'PUT', body: { ...rest, ...(!locked && { name }), email: f.email.trim().toLowerCase() } }); router.push('/verification'); }
+    // Locked fields (a saved name, the sign-in contact) aren't sent.
+    const body = { birthday: f.birthday, ...(!locked && { name: f.name }) };
+    if (loginWith !== 'phone') body.phone = f.phone.trim();
+    if (loginWith !== 'email') body.email = f.email.trim().toLowerCase();
+    try { await api('/me', { method: 'PUT', body }); router.push('/verification'); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
   };
   return (
@@ -39,8 +44,12 @@ export default function Profile() {
         </View>
         <Label>Your name*</Label>
         {locked ? <LockedField value={f.name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." style={dark} /> : <Field value={f.name} onChangeText={set('name')} style={dark} />}
-        <Label>Phone Number*</Label><Field value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" style={dark} />
-        <Label>Email ID</Label><Field value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" style={dark} />
+        <Label>Phone Number*</Label>
+        {loginWith === 'phone' ? <LockedField value={f.phone} hint={SIGN_IN_HINT} style={dark} />
+          : <Field value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" style={dark} />}
+        <Label>Email ID</Label>
+        {loginWith === 'email' ? <LockedField value={f.email} hint={SIGN_IN_HINT} style={dark} />
+          : <Field value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" style={dark} />}
         <Label>Date of Birth*</Label><Field value={f.birthday} onChangeText={set('birthday')} placeholder="YYYY-MM-DD" style={dark} />
       </Panel>
       <Btn label="Start Verification" icon="arrow-right" textColor={C.y300} style={{ backgroundColor: C.maroon }} disabled={!ok || busy} onPress={go} />
