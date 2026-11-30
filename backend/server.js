@@ -9,10 +9,17 @@ const DEV = process.env.NODE_ENV !== 'production';
 if (!DEV && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32))
   throw new Error('JWT_SECRET must be set to a random string of at least 32 characters in production');
 const SECRET = process.env.JWT_SECRET || 'dev-secret';
+// Demo people (Radhika, Andy...) are only added when SEED_DEMO=true, so a deployment running in
+// development mode (dev login code 1234) doesn't fill a real database with fake users.
+const SEED_DEMO = process.env.SEED_DEMO === 'true';
+const PENDING_MS = 24 * 60 * 60e3; // sign-ups that never enter a name are removed after 24h
 
 const User = model('User', new Schema({
   phone: String, email: String, name: String, gender: String, birthday: String,
   quiz: [Number], onboarded: { type: Boolean, default: false }, demo: Boolean, saveInfo: Boolean,
+  // Set when an account is created at login; cleared once the profile has a name. MongoDB deletes
+  // the user automatically when it passes (TTL index), so abandoned sign-ups don't pile up.
+  pendingUntil: { type: Date, index: { expires: 0 } },
   // "Flames" = friends you've met at a table, with what you share with them and your boundaries.
   flames: [{ user: { type: Schema.Types.ObjectId, ref: 'User' }, activities: [String], gifts: [String],
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
@@ -38,7 +45,9 @@ let ready;
 function connectDB() {
   if (!ready) ready = mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 }).then(async () => {
     await seed();
-    if (DEV) { await seedPeople(); await seedMore(); }
+    await cleanupUsers();
+    if (SEED_DEMO) await seedPeople();
+    if (DEV) await seedMore();
   }).catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -91,13 +100,29 @@ app.post('/auth/verify', wrap(async (req, res) => {
   }
   await Otp.deleteOne({ id });
   const q = id.includes('@') ? { email: id } : { phone: id };
-  const user = (await User.findOne(q)) || (await User.create(q));
+  const user = (await User.findOne(q)) || (await User.create({ ...q, pendingUntil: new Date(Date.now() + PENDING_MS) }));
   res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user });
 }));
 app.get('/me', auth, wrap(async (req, res) => res.json(await User.findById(req.uid))));
 app.put('/me', auth, wrap(async (req, res) => {
-  const { name, gender, birthday, quiz, onboarded, phone, email, saveInfo } = req.body;
-  res.json(await User.findByIdAndUpdate(req.uid, { name, gender, birthday, quiz, onboarded, phone, email, saveInfo }, { new: true, omitUndefined: true }));
+  const me = await User.findById(req.uid);
+  if (!me) throw fail(401, 'Unauthorized');
+  const { gender, birthday, quiz, onboarded, phone, email, saveInfo } = req.body;
+  const set = { gender, birthday, quiz, onboarded, phone, email, saveInfo };
+  const unset = {};
+  // The name is set once, at sign-up, and can't be changed afterwards.
+  if (req.body.name !== undefined) {
+    const name = String(req.body.name).trim().replace(/\s+/g, ' ');
+    if (me.name) { if (name !== me.name) throw fail(403, "Your name can't be changed after sign-up. Contact support if it's wrong."); }
+    else if (!name) throw new Error('Please enter your name');
+    else if (name.length > 60) throw new Error('Name is too long');
+    else { set.name = name; unset.pendingUntil = 1; }
+  }
+  if (typeof set.email === 'string') set.email = set.email.trim().toLowerCase(); // login matches emails in lowercase
+  if (typeof set.phone === 'string') set.phone = set.phone.replace(/[\s()-]/g, '');
+  Object.keys(set).forEach(k => set[k] === undefined && delete set[k]);
+  const update = { $set: set, ...(Object.keys(unset).length && { $unset: unset }) };
+  res.json(await User.findByIdAndUpdate(req.uid, update, { new: true }));
 }));
 app.delete('/me', auth, wrap(async (req, res) => {
   await Booking.deleteMany({ user: req.uid });
@@ -209,8 +234,23 @@ async function seed() {
   ]);
 }
 // Demo people so "Met on 6Flames" and the Flames tab have someone to show. Dev only.
+// Removes junk users: demo people when SEED_DEMO is off, and sign-ups older than 24h that never
+// entered a name (accounts created before pendingUntil existed). Users with bookings are kept.
+async function cleanupUsers() {
+  if (!SEED_DEMO) {
+    const demo = await User.find({ demo: true }, '_id');
+    if (demo.length) {
+      const ids = demo.map(u => u._id);
+      await User.updateMany({}, { $pull: { flames: { user: { $in: ids } } } });
+      await Booking.updateMany({}, { $pull: { invited: { $in: ids } } });
+      await User.deleteMany({ _id: { $in: ids } });
+    }
+  }
+  const stale = await User.find({ $or: [{ name: { $exists: false } }, { name: '' }], demo: { $ne: true },
+    _id: { $lt: mongoose.Types.ObjectId.createFromTime(Math.floor((Date.now() - PENDING_MS) / 1000)) } }, '_id');
+  for (const u of stale) if (!(await Booking.exists({ user: u._id }))) await User.deleteOne({ _id: u._id });
+}
 async function seedPeople() {
-  if (!DEV) return;
   for (const name of ['Radhika', 'Andy', 'Harshita', 'Rishita B.', 'Harsh', 'Aryan', 'Anwesha', 'Aurora', 'Kriti Sharma']) {
     await User.updateOne({ name, demo: true }, { $setOnInsert: { name, demo: true, onboarded: true } }, { upsert: true });
     const dupes = await User.find({ name, demo: true }, '_id').sort({ _id: 1 }).skip(1);
