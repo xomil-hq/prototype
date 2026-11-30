@@ -3,24 +3,23 @@ import { View } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Screen, H, T, Btn, Field, BackBtn, LockedField } from '../src/ui';
+import ContactField from '../src/ContactField';
 import { api } from '../src/api';
 import { C } from '../src/theme';
 
 const Label = ({ children }) => <T size={12} style={{ textAlign: 'left' }}>{children}</T>;
-const SIGN_IN_HINT = "You sign in with this, so it can't be changed. Contact support if you need to update it.";
 
-// 06.03 Update Details.
+// 06.03 Update Details. Name fixed after sign-up; phone/email are added by confirming a code, then locked.
 export default function Details() {
   const router = useRouter();
-  const [name, setName] = useState(''), [phone, setPhone] = useState(''), [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [locked, setLocked] = useState(false);
-  const [loginWith, setLoginWith] = useState(''); // the contact used to sign in is locked
-  useEffect(() => { api('/me').then(m => { setName(m.name || ''); setPhone(m.phone || ''); setEmail(m.email || ''); setLocked(!!m.name); setLoginWith(m.loginWith || ''); }).catch(() => {}); }, []);
+  const [me, setMe] = useState(null), [name, setName] = useState(''), [busy, setBusy] = useState(false);
+  const load = m => { setMe(m); setName(m.name || ''); };
+  useEffect(() => { api('/me').then(load).catch(() => {}); }, []);
+  const nameLocked = !!me?.name;
   const save = async () => {
+    if (nameLocked) return router.back();
     setBusy(true);
-    const body = { ...(!locked && { name: name.trim() }) };
-    if (loginWith !== 'phone') body.phone = phone.trim();
-    if (loginWith !== 'email') body.email = email.trim().toLowerCase();
-    try { await api('/me', { method: 'PUT', body }); router.back(); }
+    try { await api('/me', { method: 'PUT', body: { name: name.trim() } }); router.back(); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
   };
   const field = { borderRadius: 8, textAlign: 'left' };
@@ -30,14 +29,15 @@ export default function Details() {
         <BackBtn onPress={() => router.back()} /><H size={26} color={C.y300} style={{ textAlign: 'left' }}>Update Details</H>
       </View>
       <Label>Your name*</Label>
-      {locked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." hintColor={C.p50} style={field} /> : <Field value={name} onChangeText={setName} style={field} />}
-      <Label>Your Contact*</Label>
-      {loginWith === 'phone' ? <LockedField value={phone} hint={SIGN_IN_HINT} hintColor={C.p50} style={field} />
-        : <Field value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={field} />}
-      <Label>Your Email ID</Label>
-      {loginWith === 'email' ? <LockedField value={email} hint={SIGN_IN_HINT} hintColor={C.p50} style={field} />
-        : <Field value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={field} />}
-      <Btn label="Save" onPress={save} disabled={busy || !name.trim() || !phone.trim()} style={{ marginTop: 16 }} />
+      {nameLocked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." hintColor={C.p50} style={field} />
+        : <Field value={name} onChangeText={setName} style={field} />}
+      {me && <>
+        <Label>Your Contact</Label>
+        <ContactField key={'p' + me.phone + me.phoneVerified} kind="phone" value={me.phone} verified={me.phoneVerified} onVerified={load} style={field} hintColor={C.p50} />
+        <Label>Your Email ID</Label>
+        <ContactField key={'e' + me.email + me.emailVerified} kind="email" value={me.email} verified={me.emailVerified} onVerified={load} style={field} hintColor={C.p50} />
+      </>}
+      <Btn label={nameLocked ? 'Done' : 'Save'} onPress={save} disabled={busy || !name.trim()} style={{ marginTop: 16 }} />
     </View></Screen>
   );
 }

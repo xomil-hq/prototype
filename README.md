@@ -19,7 +19,9 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 - **Login codes** (at least one):
   - SMS with **Twilio**: Account SID, Auth Token, and a sender number or Messaging Service.
     For Indian numbers, SMS must be DLT-registered (sender ID + template) or delivery will fail.
-  - Email with **Resend**: API key, and a verified sending domain for `MAIL_FROM`.
+  - Email from your own address (recommended): `SMTP_USER` + `SMTP_PASS`. For Gmail/Google Workspace, `SMTP_PASS` is an
+    App Password (Google account -> Security -> 2-Step Verification -> App passwords). Other providers also need `SMTP_HOST`/`SMTP_PORT`.
+  - Or email with **Resend**: API key, and a verified sending domain for `MAIL_FROM`.
 
 ### 2. API project
 - New Project -> import this repo -> **Root Directory: `backend`** -> Framework: Other.
@@ -28,7 +30,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
   - `MONGODB_URI=<your Atlas connection string>`
   - `JWT_SECRET=<random 32+ characters>`
   - `CORS_ORIGIN=<the web app URL, e.g. https://6flames.vercel.app>` (you can add it after step 3)
-  - Twilio and/or Resend variables from `backend/.env.example`
+  - SMTP (your email) and/or Twilio variables from `backend/.env.example`
 - Deploy, then open the URL: it should return `{"ok":true,"service":"6flames-api"}`.
 
 ### 3. Web app project
