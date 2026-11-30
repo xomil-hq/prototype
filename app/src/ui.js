@@ -199,3 +199,18 @@ export function Panel({ children, style, title, action }) {
     </View>
   );
 }
+
+// A field that shows a value but can't be edited (e.g. the name, which is fixed after sign-up).
+export function LockedField({ value, hint, style, hintColor = C.p700 }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ justifyContent: 'center' }}>
+        <TextInput value={value} editable={false} selectTextOnFocus={false} accessibilityLabel={value} accessibilityHint={hint}
+          style={[{ backgroundColor: C.p700, borderColor: C.pink, borderWidth: 1, borderRadius: 20, height: 44, paddingHorizontal: 16, paddingRight: 40,
+            color: C.y300, fontFamily: F.body, fontSize: 14, opacity: 0.75, outlineStyle: 'none' }, style]} />
+        <Feather name="lock" size={14} color={C.y300} style={{ position: 'absolute', right: 16 }} />
+      </View>
+      {hint ? <T size={11} color={hintColor} style={{ textAlign: 'left' }}>{hint}</T> : null}
+    </View>
+  );
+}

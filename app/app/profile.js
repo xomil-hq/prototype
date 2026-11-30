@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Screen, H, T, Btn, Panel, Field, TitleBar } from '../src/ui';
+import { Screen, H, T, Btn, Panel, Field, TitleBar, LockedField } from '../src/ui';
 import { api } from '../src/api';
 import { C } from '../src/theme';
 
@@ -13,13 +13,14 @@ const dark = { backgroundColor: C.maroon, borderColor: C.maroon, borderRadius: 8
 // 10.02 Profile.
 export default function Profile() {
   const router = useRouter();
-  const [f, setF] = useState({ name: '', phone: '', email: '', birthday: '' }), [busy, setBusy] = useState(false);
-  useEffect(() => { api('/me').then(m => setF({ name: m.name || '', phone: m.phone || '', email: m.email || '', birthday: m.birthday || '' })).catch(() => {}); }, []);
+  const [f, setF] = useState({ name: '', phone: '', email: '', birthday: '' }), [busy, setBusy] = useState(false), [locked, setLocked] = useState(false);
+  useEffect(() => { api('/me').then(m => { setF({ name: m.name || '', phone: m.phone || '', email: m.email || '', birthday: m.birthday || '' }); setLocked(!!m.name); }).catch(() => {}); }, []);
   const set = k => v => setF({ ...f, [k]: v });
   const ok = f.name.trim() && f.phone.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.birthday);
   const go = async () => {
     setBusy(true);
-    try { await api('/me', { method: 'PUT', body: { ...f, email: f.email.trim().toLowerCase() } }); router.push('/verification'); }
+    const { name, ...rest } = f; // a saved name is locked, so it isn't sent again
+    try { await api('/me', { method: 'PUT', body: { ...rest, ...(!locked && { name }), email: f.email.trim().toLowerCase() } }); router.push('/verification'); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
   };
   return (
@@ -36,7 +37,8 @@ export default function Profile() {
           <T size={12} color={C.maroon}>Verify your profile</T>
           <T size={12} color={C.p700}>Complete your details to keep your account secure and trusted.</T>
         </View>
-        <Label>Your name*</Label><Field value={f.name} onChangeText={set('name')} style={dark} />
+        <Label>Your name*</Label>
+        {locked ? <LockedField value={f.name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." style={dark} /> : <Field value={f.name} onChangeText={set('name')} style={dark} />}
         <Label>Phone Number*</Label><Field value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" style={dark} />
         <Label>Email ID</Label><Field value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" style={dark} />
         <Label>Date of Birth*</Label><Field value={f.birthday} onChangeText={set('birthday')} placeholder="YYYY-MM-DD" style={dark} />
