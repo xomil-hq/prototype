@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 6Flames (React Native + Expo + Node + MongoDB)
 
 ## Backend
