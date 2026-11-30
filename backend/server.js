@@ -20,6 +20,9 @@ const User = model('User', new Schema({
   // Set when an account is created at login; cleared once the profile has a name. MongoDB deletes
   // the user automatically when it passes (TTL index), so abandoned sign-ups don't pile up.
   pendingUntil: { type: Date, index: { expires: 0 } },
+  // Which contact the account signs in with ('phone' | 'email'). That one can't be edited in the app,
+  // otherwise logging in with the old value would create a second, empty account.
+  loginWith: String,
   // "Flames" = friends you've met at a table, with what you share with them and your boundaries.
   flames: [{ user: { type: Schema.Types.ObjectId, ref: 'User' }, activities: [String], gifts: [String],
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
@@ -100,10 +103,16 @@ app.post('/auth/verify', wrap(async (req, res) => {
   }
   await Otp.deleteOne({ id });
   const q = id.includes('@') ? { email: id } : { phone: id };
-  const user = (await User.findOne(q)) || (await User.create({ ...q, pendingUntil: new Date(Date.now() + PENDING_MS) }));
+  const via = id.includes('@') ? 'email' : 'phone';
+  let user = await User.findOne(q);
+  if (!user) user = await User.create({ ...q, loginWith: via, pendingUntil: new Date(Date.now() + PENDING_MS) });
+  else if (!user.loginWith) { user.loginWith = via; await user.save(); } // accounts created before loginWith existed
   res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user });
 }));
-app.get('/me', auth, wrap(async (req, res) => res.json(await User.findById(req.uid))));
+// Older accounts have no loginWith yet: treat the phone as the login if they have one.
+const loginKey = u => u.loginWith || (u.phone ? 'phone' : 'email');
+const meView = u => u && { ...u.toObject(), loginWith: loginKey(u) };
+app.get('/me', auth, wrap(async (req, res) => res.json(meView(await User.findById(req.uid)))));
 app.put('/me', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
   if (!me) throw fail(401, 'Unauthorized');
@@ -120,9 +129,19 @@ app.put('/me', auth, wrap(async (req, res) => {
   }
   if (typeof set.email === 'string') set.email = set.email.trim().toLowerCase(); // login matches emails in lowercase
   if (typeof set.phone === 'string') set.phone = set.phone.replace(/[\s()-]/g, '');
+  // The contact used to sign in is locked; the other one can be added or changed if no one else uses it.
+  const locked = loginKey(me);
+  if (set[locked] !== undefined && set[locked] !== (me[locked] || ''))
+    throw fail(403, `You sign in with this ${locked === 'email' ? 'email' : 'phone number'}, so it can't be changed. Contact support if you need to update it.`);
+  for (const k of ['phone', 'email']) {
+    if (k === locked || !set[k] || set[k] === me[k]) continue;
+    if (k === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(set[k])) throw new Error('Enter a valid email address');
+    if (k === 'phone' && !/^\+?\d{8,15}$/.test(set[k])) throw new Error('Enter a valid phone number');
+    if (await User.exists({ _id: { $ne: me._id }, [k]: set[k] })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
+  }
   Object.keys(set).forEach(k => set[k] === undefined && delete set[k]);
   const update = { $set: set, ...(Object.keys(unset).length && { $unset: unset }) };
-  res.json(await User.findByIdAndUpdate(req.uid, update, { new: true }));
+  res.json(meView(await User.findByIdAndUpdate(req.uid, update, { new: true })));
 }));
 app.delete('/me', auth, wrap(async (req, res) => {
   await Booking.deleteMany({ user: req.uid });
