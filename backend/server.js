@@ -20,9 +20,11 @@ const User = model('User', new Schema({
   // Set when an account is created at login; cleared once the profile has a name. MongoDB deletes
   // the user automatically when it passes (TTL index), so abandoned sign-ups don't pile up.
   pendingUntil: { type: Date, index: { expires: 0 } },
-  // Which contact the account signs in with ('phone' | 'email'). That one can't be edited in the app,
-  // otherwise logging in with the old value would create a second, empty account.
+  // Which contact the account first signed in with ('phone' | 'email').
   loginWith: String,
+  // A phone/email is verified once the user has entered a code sent to it (at login, or when adding
+  // it from Profile). Verified contacts are locked: they're how the person logs in.
+  phoneVerified: Boolean, emailVerified: Boolean,
   // "Flames" = friends you've met at a table, with what you share with them and your boundaries.
   flames: [{ user: { type: Schema.Types.ObjectId, ref: 'User' }, activities: [String], gifts: [String],
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
@@ -75,49 +77,81 @@ const normId = raw => {
   return phone;
 };
 
-// Send a login code. Real SMS/email when the channel is configured; in local dev without
-// a provider the code is always 1234 and is returned to the app so you can test.
-app.post('/auth/otp', wrap(async (req, res) => {
-  const id = normId(req.body.id);
-  const real = channelReady(id);
-  if (!real && !DEV) throw fail(503, id.includes('@') ? 'Email login is not available right now. Try your phone number.' : 'SMS login is not available right now. Try your email.');
-  const prev = await Otp.findOne({ id });
+// One-time codes (login, and verifying a phone/email added from Profile).
+// `key` names the code in the database; `to` is the phone/email it is sent to.
+// Real SMS/email when that channel is configured; in dev without a provider the code is 1234
+// and is returned to the app so you can test.
+async function issueCode(key, to) {
+  const real = channelReady(to);
+  if (!real && !DEV) throw fail(503, to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'SMS codes are not available right now. Try your email.');
+  const prev = await Otp.findOne({ id: key });
   if (prev && Date.now() - prev.sentAt < RESEND_AFTER) throw fail(429, 'Please wait a few seconds before asking for a new code');
   const code = real ? String(crypto.randomInt(1000, 10000)) : '1234';
-  await Otp.findOneAndUpdate({ id }, { hash: hashCode(id, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
+  await Otp.findOneAndUpdate({ id: key }, { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
   if (real) {
-    try { await sendCode(id, code); }
-    catch (e) { await Otp.deleteOne({ id }); throw fail(502, e.message); }
+    try { await sendCode(to, code); }
+    catch (e) { await Otp.deleteOne({ id: key }); throw fail(502, e.message); }
   }
-  res.json({ ok: true, ...(!real && { devOtp: code }) });
+  return { ok: true, ...(!real && { devOtp: code }) };
+}
+async function checkCode(key, code) {
+  const otp = await Otp.findOne({ id: key });
+  if (!otp || otp.expiresAt < new Date()) throw new Error('This code has expired. Ask for a new one.');
+  if (otp.attempts >= MAX_ATTEMPTS) { await Otp.deleteOne({ id: key }); throw fail(429, 'Too many wrong codes. Ask for a new one.'); }
+  const given = Buffer.from(hashCode(key, String(code || ''))), want = Buffer.from(otp.hash);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+    await Otp.updateOne({ id: key }, { $inc: { attempts: 1 } });
+    throw new Error('Invalid code');
+  }
+  await Otp.deleteOne({ id: key });
+}
+const contactKey = v => (v.includes('@') ? 'email' : 'phone');
+
+// Login: a code to the phone/email; entering it signs in and marks that contact verified (locked).
+app.post('/auth/otp', wrap(async (req, res) => {
+  const id = normId(req.body.id);
+  res.json(await issueCode(id, id));
 }));
 app.post('/auth/verify', wrap(async (req, res) => {
   const id = normId(req.body.id);
-  const otp = await Otp.findOne({ id });
-  if (!otp || otp.expiresAt < new Date()) throw new Error('This code has expired. Ask for a new one.');
-  if (otp.attempts >= MAX_ATTEMPTS) { await Otp.deleteOne({ id }); throw fail(429, 'Too many wrong codes. Ask for a new one.'); }
-  const given = Buffer.from(hashCode(id, String(req.body.code || ''))), want = Buffer.from(otp.hash);
-  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
-    await Otp.updateOne({ id }, { $inc: { attempts: 1 } });
-    throw new Error('Invalid code');
+  await checkCode(id, req.body.code);
+  const k = contactKey(id);
+  let user = await User.findOne({ [k]: id });
+  if (!user) user = await User.create({ [k]: id, [k + 'Verified']: true, loginWith: k, pendingUntil: new Date(Date.now() + PENDING_MS) });
+  else if (!user[k + 'Verified'] || !user.loginWith) {
+    user[k + 'Verified'] = true; user.loginWith ||= k; await user.save();
   }
-  await Otp.deleteOne({ id });
-  const q = id.includes('@') ? { email: id } : { phone: id };
-  const via = id.includes('@') ? 'email' : 'phone';
-  let user = await User.findOne(q);
-  if (!user) user = await User.create({ ...q, loginWith: via, pendingUntil: new Date(Date.now() + PENDING_MS) });
-  else if (!user.loginWith) { user.loginWith = via; await user.save(); } // accounts created before loginWith existed
-  res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user });
+  res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user: meView(user) });
 }));
-// Older accounts have no loginWith yet: treat the phone as the login if they have one.
+// Accounts from before verification flags existed: the contact they signed in with counts as verified.
 const loginKey = u => u.loginWith || (u.phone ? 'phone' : 'email');
-const meView = u => u && { ...u.toObject(), loginWith: loginKey(u) };
+const isVerified = (u, k) => !!u[k] && (!!u[k + 'Verified'] || loginKey(u) === k);
+const meView = u => u && { ...u.toObject(), loginWith: loginKey(u), phoneVerified: isVerified(u, 'phone'), emailVerified: isVerified(u, 'email') };
+
+// Add a phone/email from Profile: send a code to it, then confirm. Once verified it's locked.
+app.post('/me/contact/otp', auth, wrap(async (req, res) => {
+  const me = await User.findById(req.uid);
+  if (!me) throw fail(401, 'Unauthorized');
+  const value = normId(req.body.value), k = contactKey(value);
+  if (isVerified(me, k)) throw fail(403, `Your ${k === 'email' ? 'email' : 'phone number'} is already verified and can't be changed.`);
+  if (await User.exists({ _id: { $ne: me._id }, [k]: value })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
+  res.json(await issueCode(`link:${me.id}:${value}`, value));
+}));
+app.post('/me/contact/verify', auth, wrap(async (req, res) => {
+  const me = await User.findById(req.uid);
+  if (!me) throw fail(401, 'Unauthorized');
+  const value = normId(req.body.value), k = contactKey(value);
+  if (isVerified(me, k)) throw fail(403, `Your ${k === 'email' ? 'email' : 'phone number'} is already verified and can't be changed.`);
+  await checkCode(`link:${me.id}:${value}`, req.body.code);
+  if (await User.exists({ _id: { $ne: me._id }, [k]: value })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
+  res.json(meView(await User.findByIdAndUpdate(me._id, { $set: { [k]: value, [k + 'Verified']: true } }, { new: true })));
+}));
 app.get('/me', auth, wrap(async (req, res) => res.json(meView(await User.findById(req.uid)))));
 app.put('/me', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
   if (!me) throw fail(401, 'Unauthorized');
-  const { gender, birthday, quiz, onboarded, phone, email, saveInfo } = req.body;
-  const set = { gender, birthday, quiz, onboarded, phone, email, saveInfo };
+  const { gender, birthday, quiz, onboarded, saveInfo } = req.body;
+  const set = { gender, birthday, quiz, onboarded, saveInfo };
   const unset = {};
   // The name is set once, at sign-up, and can't be changed afterwards.
   if (req.body.name !== undefined) {
@@ -127,17 +161,17 @@ app.put('/me', auth, wrap(async (req, res) => {
     else if (name.length > 60) throw new Error('Name is too long');
     else { set.name = name; unset.pendingUntil = 1; }
   }
-  if (typeof set.email === 'string') set.email = set.email.trim().toLowerCase(); // login matches emails in lowercase
-  if (typeof set.phone === 'string') set.phone = set.phone.replace(/[\s()-]/g, '');
-  // The contact used to sign in is locked; the other one can be added or changed if no one else uses it.
-  const locked = loginKey(me);
-  if (set[locked] !== undefined && set[locked] !== (me[locked] || ''))
-    throw fail(403, `You sign in with this ${locked === 'email' ? 'email' : 'phone number'}, so it can't be changed. Contact support if you need to update it.`);
+  // Phone and email can't be set here: they're added through /me/contact (verified by code) and then
+  // locked. Sending the current value back is fine; a different one is refused.
   for (const k of ['phone', 'email']) {
-    if (k === locked || !set[k] || set[k] === me[k]) continue;
-    if (k === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(set[k])) throw new Error('Enter a valid email address');
-    if (k === 'phone' && !/^\+?\d{8,15}$/.test(set[k])) throw new Error('Enter a valid phone number');
-    if (await User.exists({ _id: { $ne: me._id }, [k]: set[k] })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
+    if (req.body[k] === undefined) continue;
+    const v = String(req.body[k]).trim();
+    if (!v && !me[k]) continue;
+    let same;
+    try { same = normId(v) === me[k]; } catch { same = false; }
+    if (!same) throw fail(403, isVerified(me, k)
+      ? `Your ${k === 'email' ? 'email' : 'phone number'} is verified and can't be changed. Contact support if you need to update it.`
+      : `Verify your ${k === 'email' ? 'email' : 'phone number'} with a code to add it.`);
   }
   Object.keys(set).forEach(k => set[k] === undefined && delete set[k]);
   const update = { $set: set, ...(Object.keys(unset).length && { $unset: unset }) };
