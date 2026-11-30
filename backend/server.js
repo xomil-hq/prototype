@@ -1,9 +1,13 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express'), cors = require('cors'), jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
+const { sendCode, channelReady } = require('./notify');
 const { Schema, model } = mongoose;
-const SECRET = process.env.JWT_SECRET || 'dev-secret';
 const DEV = process.env.NODE_ENV !== 'production';
+if (!DEV && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32))
+  throw new Error('JWT_SECRET must be set to a random string of at least 32 characters in production');
+const SECRET = process.env.JWT_SECRET || 'dev-secret';
 
 const User = model('User', new Schema({
   phone: String, email: String, name: String, gender: String, birthday: String,
@@ -20,27 +24,71 @@ const Booking = model('Booking', new Schema({
   invited: [{ type: Schema.Types.ObjectId, ref: 'User' }] },
   { timestamps: true }));
 
-const otps = new Map(); // id -> code (in-memory; swap for SMS/email provider in production)
+// Login codes live in MongoDB (not memory) so they work across serverless instances.
+// Only a hash is stored; documents expire automatically via the TTL index.
+const Otp = model('Otp', new Schema({
+  id: { type: String, unique: true }, hash: String, attempts: { type: Number, default: 0 },
+  sentAt: Date, expiresAt: { type: Date, index: { expires: 0 } } }));
+const hashCode = (id, code) => crypto.createHmac('sha256', SECRET).update(id + ':' + code).digest('hex');
+const OTP_TTL = 10 * 60e3, RESEND_AFTER = 30e3, MAX_ATTEMPTS = 5;
+
+// One shared connection, reused across requests (and across warm serverless invocations).
+let ready;
+function connectDB() {
+  if (!ready) ready = mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 }).then(async () => {
+    await seed();
+    if (DEV) { await seedPeople(); await seedMore(); }
+  }).catch(e => { ready = null; throw e; });
+  return ready;
+}
+
 const app = express();
-app.use(cors(), express.json());
-const wrap = fn => (req, res) => fn(req, res).catch(e => res.status(400).json({ error: e.message }));
+// CORS_ORIGIN: comma-separated list of allowed web origins (e.g. https://6flames.vercel.app). Unset = allow all.
+const origins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
+app.use(cors(origins.length ? { origin: origins } : undefined), express.json());
+app.use((req, res, next) => connectDB().then(() => next(), e => { console.error('DB connection failed:', e.message); res.status(503).json({ error: 'Service unavailable, try again shortly' }); }));
+const wrap = fn => (req, res) => fn(req, res).catch(e => res.status(e.status || 400).json({ error: e.message }));
+const fail = (status, message) => Object.assign(new Error(message), { status });
 const auth = (req, res, next) => {
   try { req.uid = jwt.verify((req.headers.authorization || '').slice(7), SECRET).uid; next(); }
   catch { res.status(401).json({ error: 'Unauthorized' }); }
 };
 
+const normId = raw => {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s.includes('@')) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new Error('Enter a valid email address'); return s; }
+  const phone = s.replace(/[\s()-]/g, '');
+  if (!/^\+\d{8,15}$/.test(phone)) throw new Error('Enter a valid phone number');
+  return phone;
+};
+
+// Send a login code. Real SMS/email when the channel is configured; in local dev without
+// a provider the code is always 1234 and is returned to the app so you can test.
 app.post('/auth/otp', wrap(async (req, res) => {
-  const id = (req.body.id || '').trim().toLowerCase();
-  if (!id) throw new Error('Phone or email required');
-  const code = DEV ? '1234' : String(Math.floor(1000 + Math.random() * 9000));
-  otps.set(id, code);
-  console.log(`OTP for ${id}: ${code}`); // TODO: send via SMS/email provider
-  res.json({ ok: true, ...(DEV && { devOtp: code }) });
+  const id = normId(req.body.id);
+  const real = channelReady(id);
+  if (!real && !DEV) throw fail(503, id.includes('@') ? 'Email login is not available right now. Try your phone number.' : 'SMS login is not available right now. Try your email.');
+  const prev = await Otp.findOne({ id });
+  if (prev && Date.now() - prev.sentAt < RESEND_AFTER) throw fail(429, 'Please wait a few seconds before asking for a new code');
+  const code = real ? String(crypto.randomInt(1000, 10000)) : '1234';
+  await Otp.findOneAndUpdate({ id }, { hash: hashCode(id, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
+  if (real) {
+    try { await sendCode(id, code); }
+    catch (e) { await Otp.deleteOne({ id }); throw fail(502, e.message); }
+  }
+  res.json({ ok: true, ...(!real && { devOtp: code }) });
 }));
 app.post('/auth/verify', wrap(async (req, res) => {
-  const id = (req.body.id || '').trim().toLowerCase();
-  if (!id || otps.get(id) !== String(req.body.code)) throw new Error('Invalid code');
-  otps.delete(id);
+  const id = normId(req.body.id);
+  const otp = await Otp.findOne({ id });
+  if (!otp || otp.expiresAt < new Date()) throw new Error('This code has expired. Ask for a new one.');
+  if (otp.attempts >= MAX_ATTEMPTS) { await Otp.deleteOne({ id }); throw fail(429, 'Too many wrong codes. Ask for a new one.'); }
+  const given = Buffer.from(hashCode(id, String(req.body.code || ''))), want = Buffer.from(otp.hash);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
+    await Otp.updateOne({ id }, { $inc: { attempts: 1 } });
+    throw new Error('Invalid code');
+  }
+  await Otp.deleteOne({ id });
   const q = id.includes('@') ? { email: id } : { phone: id };
   const user = (await User.findOne(q)) || (await User.create(q));
   res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user });
@@ -167,8 +215,14 @@ async function seedMore() {
   ];
   for (const ev of more) if (!(await Event.exists({ title: ev.title }))) await Event.create(ev);
 }
-mongoose.connect(process.env.MONGODB_URI).then(async () => {
-  await seed();
-  if (DEV) { await seedPeople(); await seedMore(); }
-  app.listen(process.env.PORT || 4000, () => console.log('API on :' + (process.env.PORT || 4000)));
-}).catch(e => { console.error('Mongo connection failed:', e.message); process.exit(1); });
+app.get('/', (req, res) => res.json({ ok: true, service: '6flames-api' }));
+
+// Vercel imports this file and uses `app` as the request handler (see api/index.js).
+module.exports = app;
+
+// `npm start` locally: connect first, then listen.
+if (require.main === module) {
+  connectDB().then(() => {
+    app.listen(process.env.PORT || 4000, () => console.log('API on :' + (process.env.PORT || 4000)));
+  }).catch(e => { console.error('Mongo connection failed:', e.message); process.exit(1); });
+}

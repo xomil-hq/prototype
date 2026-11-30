@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { View, Pressable, Alert, Platform } from 'react-native';
+import { View, Pressable, Platform } from 'react-native';
+import { Alert } from '../../src/alert';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, H, T, Btn, Panel, CloseBtn, IconBtn } from '../../src/ui';

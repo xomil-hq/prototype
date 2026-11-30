@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Alert, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
+import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Screen, T, Btn, Panel, MenuList, TitleBar } from '../src/ui';
 import { api, setToken } from '../src/api';

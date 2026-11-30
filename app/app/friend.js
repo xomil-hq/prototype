@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { View, Alert, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
+import { Alert } from '../src/alert';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Screen, H, T, Btn, Avatar, Toggle, Chip, IconBtn, CloseBtn } from '../src/ui';
 import { api } from '../src/api';

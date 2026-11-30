@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Alert } from 'react-native';
+import { View } from 'react-native';
+import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Screen, H, T, Btn, Field, BackBtn } from '../src/ui';
 import { api } from '../src/api';

@@ -1,25 +1,42 @@
-import React, { useState } from 'react';
-import { View, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Pressable } from 'react-native';
+import { Alert } from '../src/alert';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Screen, Logo, T, Btn, Field } from '../src/ui';
 import { api, setToken } from '../src/api';
+import { C } from '../src/theme';
+
+const RESEND_SECONDS = 30;
 
 export default function Otp() {
   const router = useRouter(), { id, dev } = useLocalSearchParams();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [wait, setWait] = useState(RESEND_SECONDS), [devCode, setDevCode] = useState(dev);
+  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const go = async () => {
+    setBusy(true);
     try {
       const r = await api('/auth/verify', { method: 'POST', body: { id, code } });
       await setToken(r.token);
       router.replace(r.user.onboarded ? '/(tabs)' : '/profile-setup');
-    } catch (e) { Alert.alert('Invalid code', e.message); }
+    } catch (e) { Alert.alert('Could not sign in', e.message); setCode(''); } finally { setBusy(false); }
   };
+  const resend = async () => {
+    try { const r = await api('/auth/otp', { method: 'POST', body: { id } }); setDevCode(r.devOtp || ''); setWait(RESEND_SECONDS); setCode(''); }
+    catch (e) { Alert.alert('Could not resend', e.message); }
+  };
+  const where = String(id || '').includes('@') ? 'email' : 'phone';
   return (
     <Screen><View style={{ gap: 24, paddingTop: 40 }}>
       <Logo /><T>Confirm OTP</T>
-      <Field value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={4} placeholder="••••" style={{ textAlign: 'center', letterSpacing: 12, fontSize: 22, alignSelf: 'center', width: 200 }} />
-      {dev ? <T size={11}>Dev mode: your code is {dev}</T> : null}
-      <Btn icon="arrow-right" onPress={go} disabled={code.length < 4} />
+      <T size={12} color={C.p50}>We sent a 4-digit code to your {where} {id}.</T>
+      <Field value={code} onChangeText={v => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4} placeholder="••••" autoComplete="one-time-code" textContentType="oneTimeCode"
+        onSubmitEditing={() => code.length === 4 && go()} style={{ textAlign: 'center', letterSpacing: 12, fontSize: 22, alignSelf: 'center', width: 200 }} />
+      {devCode ? <T size={11}>Dev mode: your code is {devCode}</T> : null}
+      <Btn icon="arrow-right" onPress={go} disabled={code.length < 4 || busy} />
+      <Pressable onPress={resend} disabled={wait > 0} style={{ alignSelf: 'center' }}>
+        <T size={12} color={wait > 0 ? C.p50 : C.y300} style={{ textDecorationLine: wait > 0 ? 'none' : 'underline' }}>
+          {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}</T>
+      </Pressable>
     </View></Screen>
   );
 }
