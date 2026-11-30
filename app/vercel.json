@@ -3,5 +3,6 @@
   "buildCommand": "npx expo export --platform web --clear",
   "outputDirectory": "dist",
   "framework": null,
+  "cleanUrls": true,
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
