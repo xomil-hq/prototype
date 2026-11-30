@@ -1,4 +1,5 @@
 require('dotenv').config();
+process.env.TZ = process.env.TZ || 'Asia/Kolkata'; // events are in Guwahati; Vercel's runtime defaults to UTC
 const crypto = require('crypto');
 const express = require('express'), cors = require('cors'), jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
@@ -182,10 +183,23 @@ app.get('/rewards', auth, wrap(async (req, res) => {
   res.json({ stickers: n % 6 || (n ? 6 : 0), total: n });
 }));
 
+// Seeding must be safe when several serverless instances cold-start at once:
+// every insert is an upsert keyed by title/name, and duplicates from older runs are removed.
+async function dedupeEvents(titles) {
+  for (const title of titles) {
+    const dupes = await Event.find({ title }, '_id').sort({ _id: 1 }).skip(1);
+    for (const x of dupes) if (!(await Booking.exists({ event: x._id }))) await Event.deleteOne({ _id: x._id });
+  }
+}
+async function upsertEvents(list) {
+  for (const ev of list) await Event.updateOne({ title: ev.title }, { $setOnInsert: ev }, { upsert: true });
+  await dedupeEvents(list.map(ev => ev.title));
+}
 async function seed() {
-  if (await Event.countDocuments()) return;
+  const originals = ['Dinner & chic hotel bar', 'Dinner and arcade', 'Sip & Paint', 'Pub Hopping'];
+  if (await Event.countDocuments()) return dedupeEvents(originals); // seeded already: only tidy duplicates
   const d = n => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(20, 0, 0, 0); return x; };
-  await Event.insertMany([
+  await upsertEvents([
     { title: 'Dinner & chic hotel bar', area: 'GS Road, Guwahati', date: d(1), seats: 4, stops: [
       { time: '8:00 PM', title: 'Continental dinner', place: 'The Maroon Room' }, { time: '10:00 PM', title: 'Chic hotel bar', place: 'Revealed at check-in' }] },
     { title: 'Dinner and arcade', area: 'GS Road, Guwahati', date: d(2), seats: 2, stops: [
@@ -196,9 +210,12 @@ async function seed() {
 }
 // Demo people so "Met on 6Flames" and the Flames tab have someone to show. Dev only.
 async function seedPeople() {
-  if (!DEV || await User.exists({ demo: true })) return;
-  await User.insertMany(['Radhika', 'Andy', 'Harshita', 'Rishita B.', 'Harsh', 'Aryan', 'Anwesha', 'Aurora', 'Kriti Sharma']
-    .map(name => ({ name, demo: true, onboarded: true })));
+  if (!DEV) return;
+  for (const name of ['Radhika', 'Andy', 'Harshita', 'Rishita B.', 'Harsh', 'Aryan', 'Anwesha', 'Aurora', 'Kriti Sharma']) {
+    await User.updateOne({ name, demo: true }, { $setOnInsert: { name, demo: true, onboarded: true } }, { upsert: true });
+    const dupes = await User.find({ name, demo: true }, '_id').sort({ _id: 1 }).skip(1);
+    if (dupes.length) await User.deleteMany({ _id: { $in: dupes.map(x => x._id) } });
+  }
 }
 // Extra demo events matching the Experience designs; added once, by title.
 async function seedMore() {
@@ -213,7 +230,7 @@ async function seedMore() {
     { title: 'Rooftop tacos & cricket match', area: 'Ganeshguri, Guwahati', date: d(5, 19, 0), seats: 6, stops: [
       { time: '7:00 PM', title: 'Rooftop tacos', place: 'Skyline Terrace' }] },
   ];
-  for (const ev of more) if (!(await Event.exists({ title: ev.title }))) await Event.create(ev);
+  await upsertEvents(more);
 }
 app.get('/', (req, res) => res.json({ ok: true, service: '6flames-api' }));
 
