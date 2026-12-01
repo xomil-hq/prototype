@@ -10,7 +10,8 @@ import { C } from '../src/theme';
 
 export default function Login() {
   const router = useRouter();
-  const [mode, setMode] = useState('phone'), [val, setVal] = useState(''), [busy, setBusy] = useState(false), [touched, setTouched] = useState(false);
+  // Email first: phone codes (SMS/WhatsApp) need an upgraded Twilio account.
+  const [mode, setMode] = useState('email'), [val, setVal] = useState(''), [busy, setBusy] = useState(false), [touched, setTouched] = useState(false);
   const error = mode === 'phone' ? phoneError(val) : emailError(val);
   const go = async () => {
     setTouched(true);
@@ -27,7 +28,7 @@ export default function Login() {
   return (
     <Screen><View style={{ gap: 24, paddingTop: 40 }}>
       <Logo /><T>Enter your phone number/ email id to get started.</T>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 60 }}><Tab m="phone" icon="phone" /><Tab m="email" icon="mail" /></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 60 }}><Tab m="email" icon="mail" /><Tab m="phone" icon="phone" /></View>
       <View style={{ gap: 6 }}>
         {mode === 'phone' ? (
           <View style={{ justifyContent: 'center' }}>
