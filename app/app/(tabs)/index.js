@@ -4,6 +4,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, H, T, Field, Panel, IconBtn, Grid } from '../../src/ui';
 import EventCard, { InviteCard } from '../../src/EventCard';
+import MeButton from '../../src/MeButton';
 import { api } from '../../src/api';
 import { useLayout } from '../../src/layout';
 import { C } from '../../src/theme';
@@ -33,7 +34,7 @@ export default function Home() {
         <H size={34} color={C.maroon} style={{ textAlign: 'left', flex: 1 }}>Hi {(me.name || '').split(' ')[0]}!</H>
         {desktop && search}
         <IconBtn name="sliders" size={desktop ? 40 : 32} label="Filters" onPress={() => router.push('/filters')} />
-        <IconBtn name="user" size={desktop ? 40 : 32} label="Settings" onPress={() => router.push('/settings')} />
+        <MeButton me={me} size={desktop ? 40 : 32} />
       </View>
       {!desktop && search}
       {invite && (

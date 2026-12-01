@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Screen, H, T, Btn, Panel, Field, TitleBar, LockedField, FieldError } from '../src/ui';
+import { Screen, H, T, Btn, Panel, Field, TitleBar, LockedField, FieldError, Avatar } from '../src/ui';
 import ContactField from '../src/ContactField';
 import UserIdCard from '../src/UserIdCard';
-import { api } from '../src/api';
+import { api, photoUrl } from '../src/api';
+import { pickAndUploadPhoto, removePhoto } from '../src/photo';
 import { dobError, formatDob } from '../src/validate';
 import { C } from '../src/theme';
 
@@ -19,6 +20,16 @@ export default function Profile() {
   const [me, setMe] = useState(null), [name, setName] = useState(''), [birthday, setBirthday] = useState(''), [busy, setBusy] = useState(false);
   const load = m => { setMe(m); setName(m.name || ''); setBirthday(m.birthday || ''); };
   useEffect(() => { api('/me').then(load).catch(() => {}); }, []);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const changePhoto = async () => {
+    setPhotoBusy(true);
+    try { const m = await pickAndUploadPhoto(); if (m) setMe(m); }
+    catch (e) { Alert.alert('Could not update your photo', e.message); } finally { setPhotoBusy(false); }
+  };
+  const deletePhoto = () => Alert.alert('Remove photo', 'Remove your profile photo?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: async () => {
+    setPhotoBusy(true);
+    try { setMe(await removePhoto()); } catch (e) { Alert.alert('Oops', e.message); } finally { setPhotoBusy(false); }
+  } }]);
   const nameLocked = !!me?.name;
   const dobErr = dobError(birthday);
   const ok = name.trim() && !dobErr;
@@ -32,10 +43,16 @@ export default function Profile() {
       <TitleBar title="Profile" onClose={() => router.back()} />
       <Panel style={{ gap: 8 }}>
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center' }}>
-            <H size={34} color={C.y100}>{(name || 'S')[0].toUpperCase()}</H>
-            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: C.y100, alignItems: 'center', justifyContent: 'center' }}>
-              <Feather name="camera" size={11} color={C.maroon} /></View>
+          {/* Tap the picture to add or change your profile photo. */}
+          <Pressable onPress={changePhoto} disabled={photoBusy} accessibilityLabel={me?.photoV ? 'Change profile photo' : 'Add profile photo'}
+            style={{ width: 80, height: 80, opacity: photoBusy ? 0.5 : 1 }}>
+            <Avatar uri={photoUrl(me)} name={name || 'S'} size={80} bg={C.maroon} color={C.y100} />
+            <View style={{ position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: C.y100, borderWidth: 2, borderColor: C.maroon, alignItems: 'center', justifyContent: 'center' }}>
+              <Feather name="camera" size={13} color={C.maroon} /></View>
+          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 14 }}>
+            <Pressable onPress={changePhoto} disabled={photoBusy}><T size={12} color={C.maroon} style={{ textDecorationLine: 'underline' }}>{photoBusy ? 'Uploading…' : me?.photoV ? 'Change photo' : 'Add photo'}</T></Pressable>
+            {me?.photoV ? <Pressable onPress={deletePhoto} disabled={photoBusy}><T size={12} color={C.p700} style={{ textDecorationLine: 'underline' }}>Remove</T></Pressable> : null}
           </View>
           <H size={18} color={C.maroon}>{name.split(' ')[0] || 'You'}</H>
           <T size={12} color={C.maroon}>Verify your profile</T>

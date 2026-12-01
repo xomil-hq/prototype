@@ -4,13 +4,13 @@ import { Alert } from '../src/alert';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, H, T, Btn, Segments, Avatar, Chip, Field } from '../src/ui';
-import { api } from '../src/api';
+import { api, photoUrl } from '../src/api';
 import { shareInvite } from '../src/store';
 import { C, R } from '../src/theme';
 
-const Row = ({ name, right }) => (
+const Row = ({ name, uri, right }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-    <Avatar name={name} size={26} bg={C.y100} /><T size={13} style={{ flex: 1, textAlign: 'left' }}>{name}</T>{right}
+    <Avatar name={name} uri={uri} size={26} bg={C.y100} /><T size={13} style={{ flex: 1, textAlign: 'left' }}>{name}</T>{right}
   </View>);
 const Round = ({ icon, onPress, filled }) => (
   <Pressable onPress={onPress} hitSlop={8} style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: filled ? C.y300 : C.y100, alignItems: 'center', justifyContent: 'center' }}>
@@ -45,7 +45,7 @@ export default function Invite() {
       </View>
       {tab === 'Contacts' ? (<>
         {invited.length > 0 && <View><T size={12} style={{ textAlign: 'left' }}>Invited</T>
-          {invited.map(p => <Row key={p._id} name={p.name} right={<Round icon="check" filled />} />)}</View>}
+          {invited.map(p => <Row key={p._id} name={p.name} uri={photoUrl(p)} right={<Round icon="check" filled />} />)}</View>}
         <T size={12} style={{ textAlign: 'left' }}>Invite to 6Flames</T>
         <Btn label="Sync your contact" onPress={() => Alert.alert('Not available yet', 'Contact sync is coming soon. Use "Select a contact" to send an invite link.')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1, height: 1, backgroundColor: C.pink }} /><T size={11}>or</T><View style={{ flex: 1, height: 1, backgroundColor: C.pink }} /></View>
@@ -55,7 +55,7 @@ export default function Invite() {
         <T size={12} style={{ textAlign: 'left' }}>Contacts on 6Flames</T>
         <View>{shown.map(p => {
           const on = !!sel.find(x => x._id === p._id);
-          return <Row key={p._id} name={p.name} right={<Round icon={on ? 'check' : 'plus'} filled={on} onPress={() => toggle(p)} />} />;
+          return <Row key={p._id} name={p.name} uri={photoUrl(p)} right={<Round icon={on ? 'check' : 'plus'} filled={on} onPress={() => toggle(p)} />} />;
         })}</View>
         {full && (
           <View style={{ borderWidth: 1, borderColor: C.pink, borderRadius: R.s, backgroundColor: C.p700, padding: 16, gap: 6, alignItems: 'center' }}>

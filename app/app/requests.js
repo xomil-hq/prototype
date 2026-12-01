@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Screen, H, T, Panel, Avatar, IconBtn, TitleBar } from '../src/ui';
-import { api } from '../src/api';
+import { api, photoUrl } from '../src/api';
 import { C, R } from '../src/theme';
 
 // 10.06 Friend Requests (demo: people you've met who aren't in Your Flames yet).
@@ -22,7 +22,7 @@ export default function Requests() {
       <Panel>
         {shown.map(p => (
           <View key={p._id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.maroon, borderRadius: R.s, padding: 10 }}>
-            <Avatar name={p.name} size={32} /><H size={14} style={{ flex: 1, textAlign: 'left' }}>{p.name}</H>
+            <Avatar name={p.name} size={32} uri={photoUrl(p)} /><H size={14} style={{ flex: 1, textAlign: 'left' }}>{p.name}</H>
             <IconBtn name="x" size={24} bg={C.y300} color={C.maroon} label={'Decline ' + p.name} onPress={() => setHidden(h => [...h, p._id])} />
             <IconBtn name="check" size={24} bg={C.y300} color={C.maroon} label={'Accept ' + p.name} onPress={() => accept(p)} />
           </View>))}

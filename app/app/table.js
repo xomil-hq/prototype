@@ -3,7 +3,7 @@ import { View, Pressable } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, H, T, Avatar, CloseBtn, Chip } from '../src/ui';
-import { api } from '../src/api';
+import { api, photoUrl } from '../src/api';
 import { C, R } from '../src/theme';
 
 const Box = ({ children }) => <View style={{ borderWidth: 1, borderColor: C.pink, borderRadius: R.s, backgroundColor: C.p700, padding: 14, gap: 10 }}>{children}</View>;
@@ -27,7 +27,7 @@ export default function Table() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, backgroundColor: C.y300, borderRadius: R.s, padding: 12, justifyContent: 'space-around' }}>
           {[{ _id: 'me', name: me.name || 'You', you: true }, ...invited].map(p => (
             <View key={p._id} style={{ alignItems: 'center', gap: 4 }}>
-              <Avatar name={p.name} size={34} bg={p.you ? C.maroon : C.p50} color={p.you ? C.y300 : C.maroon} />
+              <Avatar name={p.name} size={34} uri={photoUrl(p.you ? me : p)} bg={p.you ? C.maroon : C.p50} color={p.you ? C.y300 : C.maroon} />
               <T size={10} color={C.maroon}>{p.you ? 'You' : p.name}</T>
             </View>))}
           {invited.length < 5 && ev.seats > 0 && (

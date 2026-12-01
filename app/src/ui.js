@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, Platform } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, Platform, Image } from 'react-native';
 import Svg, { Ellipse, Circle } from 'react-native-svg';
 import { Feather } from '@expo/vector-icons';
 import MaterialCommunityIcons from './FlamesIcon';
@@ -99,8 +99,13 @@ export function TitleBar({ title, onClose, onBack, color = C.maroon, size = 36 }
   );
 }
 
-export const Avatar = ({ name = '?', size = 36, bg = C.p50, color = C.maroon }) =>
-  <View style={round(size, bg)}><H size={size * 0.42} color={color}>{name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}</H></View>;
+// Round avatar: the person's photo when `uri` is given, otherwise their initials.
+export function Avatar({ name = '?', size = 36, bg = C.p50, color = C.maroon, uri }) {
+  const [failed, setFailed] = React.useState(false);
+  if (uri && !failed) return <Image source={{ uri }} onError={() => setFailed(true)} accessibilityLabel={name}
+    style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }} />;
+  return <View style={round(size, bg)}><H size={size * 0.42} color={color}>{name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}</H></View>;
+}
 
 // Row of six flames; `lit` of them glow yellow (rest pink). Shown top-left on the tab screens.
 export function FlamesBar({ lit = 1 }) {
