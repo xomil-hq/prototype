@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, useWindowDimensions } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ const Q = [
 ];
 export default function Quiz() {
   const router = useRouter(), [i, setI] = useState(0), [ans, setAns] = useState([]), [done, setDone] = useState(false);
+  const { width, height } = useWindowDimensions(), circle = Math.min(420, width - 24, height - 24); // fit small phones
   const pick = async n => {
     const next = [...ans, n]; setAns(next);
     if (i < Q.length - 1) return setI(i + 1);
@@ -26,8 +27,8 @@ export default function Quiz() {
     catch (e) { setDone(false); Alert.alert('Oops', e.message); }
   };
   if (done) return (
-    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={420} height={420} style={{ position: 'absolute' }} viewBox="0 0 420 420"><Circle cx="210" cy="210" r="210" fill={C.y300} /><Circle cx="210" cy="210" r="150" fill={C.y100} /></Svg>
+    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Svg width={circle} height={circle} style={{ position: 'absolute' }} viewBox="0 0 420 420"><Circle cx="210" cy="210" r="210" fill={C.y300} /><Circle cx="210" cy="210" r="150" fill={C.y100} /></Svg>
       <T color={C.maroon} med>Setting up your table...</T>
     </View>);
   const [q, lo, hi] = Q[i];

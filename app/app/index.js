@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle } from 'react-native-svg';
@@ -25,9 +25,13 @@ export default function Splash() {
     })();
     return () => { live = false; };
   }, []);
+  // The circles were a fixed 420px, wider than most phones, which made the page draggable sideways.
+  // Size them to the screen and clip anything outside it.
+  const { width, height } = useWindowDimensions();
+  const d = Math.min(420, width - 24, height - 24);
   return (
-    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={420} height={420} style={{ position: 'absolute' }} viewBox="0 0 420 420">
+    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Svg width={d} height={d} style={{ position: 'absolute' }} viewBox="0 0 420 420">
         <Circle cx="210" cy="210" r="210" fill={C.y300} /><Circle cx="210" cy="210" r="165" fill="#fdecc6" /><Circle cx="210" cy="210" r="120" fill={C.y100} />
       </Svg>
       <Logo />
