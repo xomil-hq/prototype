@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '../src/FlamesIcon';
 import { Screen, H, T, Panel, Segments, BackBtn } from '../src/ui';
 import GiftCard from '../src/GiftCard';
 import { api } from '../src/api';

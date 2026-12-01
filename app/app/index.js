@@ -1,19 +1,29 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle } from 'react-native-svg';
 import { api } from '../src/api';
 import { Logo } from '../src/ui';
 import { C } from '../src/theme';
 
+const MIN_SPLASH_MS = 500; // just long enough not to flash; the session check runs at the same time
+
 export default function Splash() {
   const router = useRouter();
   useEffect(() => {
-    const t = setTimeout(async () => {
-      try { const me = await api('/me'); router.replace(me.onboarded ? '/(tabs)' : '/profile-setup'); }
-      catch { router.replace('/intro'); }
-    }, 1400);
-    return () => clearTimeout(t);
+    let live = true;
+    const wait = new Promise(r => setTimeout(r, MIN_SPLASH_MS));
+    (async () => {
+      let to = '/intro';
+      try {
+        // No saved login: skip the network call entirely.
+        if (await AsyncStorage.getItem('token')) { const me = await api('/me'); to = me.onboarded ? '/(tabs)' : '/profile-setup'; }
+      } catch {}
+      await wait;
+      if (live) router.replace(to);
+    })();
+    return () => { live = false; };
   }, []);
   return (
     <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center' }}>

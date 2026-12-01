@@ -1,7 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
+import MaterialCommunityIcons from '../../src/FlamesIcon';
 import { Screen, H, T, Btn, Panel, Chip, Check, BackBtn, IconBtn } from '../../src/ui';
 import TabHeader from '../../src/TabHeader';
 import { api, fmtTime } from '../../src/api';

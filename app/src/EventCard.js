@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Pressable, Image } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
+import MaterialCommunityIcons from './FlamesIcon';
 import { H, T } from './ui';
 import { fmtDate, fmtTime } from './api';
 import { C, R } from './theme';

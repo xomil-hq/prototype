@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Pressable } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
-import { MaterialCommunityIcons as M, Feather } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
+import M from '../../src/FlamesIcon';
 import { Logo, T } from '../../src/ui';
 import { useLayout } from '../../src/layout';
 import { C } from '../../src/theme';
