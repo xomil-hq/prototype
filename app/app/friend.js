@@ -40,7 +40,8 @@ export default function Friend() {
   return (
     <Screen><View style={{ gap: 14 }}>
       <View style={{ alignItems: 'flex-end' }}><CloseBtn bg={C.y300} color={C.maroon} onPress={() => router.back()} /></View>
-      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} /><H size={16} color={C.y300}>{name}</H></View>
+      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} /><H size={16} color={C.y300}>{name}</H>
+        {f.user.userId ? <T size={11} color={C.p50} selectable>6Flames ID {f.user.userId}</T> : null}</View>
       <T size={12} style={{ textAlign: 'left' }}>Shared with {first}</T>
       <Box>
         <Line label="Activities" items={f.activities} onAdd={() => router.push('/activities?uid=' + uid)}
