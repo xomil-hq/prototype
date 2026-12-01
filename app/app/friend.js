@@ -3,7 +3,7 @@ import { View, Platform } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Screen, H, T, Btn, Avatar, Toggle, Chip, IconBtn, CloseBtn } from '../src/ui';
-import { api } from '../src/api';
+import { api, photoUrl } from '../src/api';
 import { C, R } from '../src/theme';
 
 const Box = ({ children }) => <View style={{ borderWidth: 1, borderColor: C.pink, borderRadius: R.s, backgroundColor: C.p700, padding: 12, gap: 10 }}>{children}</View>;
@@ -40,7 +40,7 @@ export default function Friend() {
   return (
     <Screen><View style={{ gap: 14 }}>
       <View style={{ alignItems: 'flex-end' }}><CloseBtn bg={C.y300} color={C.maroon} onPress={() => router.back()} /></View>
-      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} /><H size={16} color={C.y300}>{name}</H>
+      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} uri={photoUrl(f.user)} /><H size={16} color={C.y300}>{name}</H>
         {f.user.userId ? <T size={11} color={C.p50} selectable>6Flames ID {f.user.userId}</T> : null}</View>
       <T size={12} style={{ textAlign: 'left' }}>Shared with {first}</T>
       <Box>

@@ -27,12 +27,19 @@ const User = model('User', new Schema({
   phoneVerified: Boolean, emailVerified: Boolean,
   // Public 6Flames ID (e.g. "K7M2Q9"): shown on the profile, shared to be added as a friend.
   userId: { type: String, unique: true, sparse: true },
+  // Profile photo version (a timestamp); set when a photo is uploaded, absent when there is none.
+  // The image itself is in the Photo collection, served at /users/<id>/photo?v=<photoV>.
+  photoV: Number,
   // "Flames" = friends you've met at a table, with what you share with them and your boundaries.
   flames: [{ user: { type: Schema.Types.ObjectId, ref: 'User' }, activities: [String], gifts: [String],
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
 const Event = model('Event', new Schema({
   title: String, area: String, date: Date, seats: Number, price: { type: Number, default: 300 },
   image: String, stops: [{ time: String, title: String, place: String }] }));
+// Profile photos: one small JPEG/PNG/WebP per user (the app resizes to ~400px before upload, ~30-80 KB).
+const Photo = model('Photo', new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', unique: true }, data: Buffer, type: String }, { timestamps: true }));
+const PHOTO_MAX_BYTES = 600 * 1024;
 const Booking = model('Booking', new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User' }, event: { type: Schema.Types.ObjectId, ref: 'Event' },
   status: { type: String, default: 'confirmed' }, amount: Number, method: String, reasons: [String],
@@ -61,7 +68,7 @@ const normUserId = raw => {
   return /^[A-Z0-9]{6}$/.test(s) ? s : '';
 };
 // Fields other people may see about a user.
-const PUBLIC = 'name userId';
+const PUBLIC = 'name userId photoV';
 // Gives every account without a 6Flames ID one (accounts created before IDs existed).
 async function backfillUserIds() {
   for (const u of await User.find({ userId: { $exists: false } }, '_id')) {
@@ -91,7 +98,8 @@ async function maintenance() {
 const app = express();
 // CORS_ORIGIN: comma-separated list of allowed web origins (e.g. https://6flames.vercel.app). Unset = allow all.
 const origins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
-app.use(cors(origins.length ? { origin: origins, exposedHeaders: ['Server-Timing'] } : { exposedHeaders: ['Server-Timing'] }), express.json());
+// 1 MB request limit: enough for a resized profile photo sent as base64, still small for everything else.
+app.use(cors(origins.length ? { origin: origins, exposedHeaders: ['Server-Timing'] } : { exposedHeaders: ['Server-Timing'] }), express.json({ limit: '1mb' }));
 // Server-Timing header on every JSON response: total time spent in the API (visible in browser dev tools).
 app.use((req, res, next) => {
   const t0 = process.hrtime.bigint(), json = res.json.bind(res);
@@ -248,10 +256,40 @@ app.put('/me', auth, wrap(async (req, res) => {
 }));
 app.delete('/me', auth, wrap(async (req, res) => {
   await Booking.deleteMany({ user: req.uid });
+  await Photo.deleteOne({ user: req.uid });
   await User.updateMany({}, { $pull: { flames: { user: req.uid } } });
   await User.findByIdAndDelete(req.uid);
   res.json({ ok: true });
 }));
+
+// Profile photo. Upload: { data: base64 or data: URL }. The file type is read from the image bytes,
+// not trusted from the client; only JPEG, PNG and WebP are accepted.
+const sniffImage = b =>
+  b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg'
+  : b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 ? 'image/png'
+  : b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP' ? 'image/webp' : '';
+app.put('/me/photo', auth, wrap(async (req, res) => {
+  const raw = String(req.body.data || '').replace(/^data:[^;]+;base64,/, '');
+  const buf = Buffer.from(raw, 'base64');
+  if (!buf.length) throw new Error('Choose a photo to upload');
+  if (buf.length > PHOTO_MAX_BYTES) throw fail(413, 'That photo is too large. Please choose a smaller one.');
+  const type = sniffImage(buf);
+  if (!type) throw new Error('Please choose a JPEG, PNG or WebP photo');
+  await Photo.findOneAndUpdate({ user: req.uid }, { data: buf, type }, { upsert: true });
+  res.json(meView(await User.findByIdAndUpdate(req.uid, { $set: { photoV: Date.now() } }, { new: true })));
+}));
+app.delete('/me/photo', auth, wrap(async (req, res) => {
+  await Photo.deleteOne({ user: req.uid });
+  res.json(meView(await User.findByIdAndUpdate(req.uid, { $unset: { photoV: 1 } }, { new: true })));
+}));
+// Public image URL (used directly in <Image>). `?v=` changes with every upload, so it can be cached for good.
+app.get('/users/:id/photo', async (req, res) => {
+  try {
+    const p = await Photo.findOne({ user: req.params.id }, 'data type');
+    if (!p) return res.status(404).end();
+    res.set({ 'Content-Type': p.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }).send(p.data);
+  } catch { res.status(404).end(); }
+});
 
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const dayRange = s => { const a = new Date(s + 'T00:00:00'); return { $gte: a, $lt: new Date(+a + 864e5) }; };
@@ -416,6 +454,14 @@ app.get('/', wrap(async (req, res) => {
   }
   res.json(out);
 }));
+
+// Errors raised before a route runs (body too large, malformed JSON) as JSON the app can show.
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That upload is too large. Please choose a smaller photo.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request' });
+  console.error('Unhandled error:', err.message);
+  res.status(500).json({ error: 'Something went wrong. Please try again.' });
+});
 
 // Vercel imports this file and uses `app` as the request handler (see api/index.js).
 module.exports = app;
