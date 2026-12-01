@@ -3,30 +3,46 @@ import { View, Pressable } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Screen, Logo, T, Btn, Field } from '../src/ui';
+import { Screen, Logo, T, Btn, Field, FieldError } from '../src/ui';
 import { api } from '../src/api';
+import { emailError, phoneError, toPhone } from '../src/validate';
 import { C } from '../src/theme';
 
 export default function Login() {
   const router = useRouter();
-  const [mode, setMode] = useState('phone'), [val, setVal] = useState(''), [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState('phone'), [val, setVal] = useState(''), [busy, setBusy] = useState(false), [touched, setTouched] = useState(false);
+  const error = mode === 'phone' ? phoneError(val) : emailError(val);
   const go = async () => {
-    const id = mode === 'phone' ? '+91' + val.replace(/\D/g, '') : val;
+    setTouched(true);
+    if (error) return;
+    const id = mode === 'phone' ? toPhone(val) : val.trim().toLowerCase();
     setBusy(true);
     try { const r = await api('/auth/otp', { method: 'POST', body: { id } }); router.push({ pathname: '/otp', params: { id, dev: r.devOtp || '', via: r.sentVia || '' } }); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
   };
   const Tab = ({ m, icon }) => (
-    <Pressable onPress={() => { setMode(m); setVal(''); }} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+    <Pressable onPress={() => { setMode(m); setVal(''); setTouched(false); }} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
       borderWidth: 1, borderColor: mode === m ? C.y300 : 'transparent' }}><Feather name={icon} size={16} color={C.y300} /></Pressable>
   );
   return (
     <Screen><View style={{ gap: 24, paddingTop: 40 }}>
       <Logo /><T>Enter your phone number/ email id to get started.</T>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 60 }}><Tab m="phone" icon="phone" /><Tab m="email" icon="mail" /></View>
-      <Field value={val} onChangeText={setVal} autoCapitalize="none" keyboardType={mode === 'phone' ? 'phone-pad' : 'email-address'}
-        placeholder={mode === 'phone' ? '+91 phone number' : 'you@email.com'} />
-      <Btn icon="arrow-right" onPress={go} disabled={busy || !val.trim()} />
+      <View style={{ gap: 6 }}>
+        {mode === 'phone' ? (
+          <View style={{ justifyContent: 'center' }}>
+            <T style={{ position: 'absolute', left: 16, zIndex: 1 }} color={C.y300}>+91</T>
+            {/* digits only, 10 max */}
+            <Field value={val} onChangeText={v => setVal(v.replace(/\D/g, '').slice(0, 10))} onBlur={() => setTouched(true)} onSubmitEditing={go}
+              keyboardType="phone-pad" maxLength={10} placeholder="10-digit mobile number" style={{ paddingLeft: 52 }} />
+          </View>
+        ) : (
+          <Field value={val} onChangeText={setVal} onBlur={() => setTouched(true)} onSubmitEditing={go}
+            autoCapitalize="none" keyboardType="email-address" placeholder="you@gmail.com" />
+        )}
+        <FieldError msg={touched && val ? error : ''} />
+      </View>
+      <Btn icon="arrow-right" onPress={go} disabled={busy || !!error} />
     </View></Screen>
   );
 }
