@@ -14,7 +14,7 @@ export default function Location() {
   if (!ev) return <View style={{ flex: 1, backgroundColor: C.maroon }} />;
   const stop = ev.stops[0], revealed = !!ev.booking;
   return (
-    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 30 }}>
+    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 30, overflow: 'hidden' }}>
       <Pressable onPress={() => router.back()} hitSlop={12} style={{ position: 'absolute', top: 16, width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)' }} accessibilityLabel="Close" />
       <View style={{ width: 300, height: 300, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={300} height={300} style={{ position: 'absolute' }}>
