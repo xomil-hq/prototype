@@ -25,13 +25,13 @@ export function Screen({ children, bg = C.maroon, scroll = true, pad = 20, style
   );
 }
 // Text scales up slightly on desktop; on phones sizes are exactly the Figma values.
-export const H = ({ children, size = 30, color = C.pink, style, numberOfLines }) => {
+export const H = ({ children, size = 30, color = C.pink, style, numberOfLines, selectable }) => {
   const { scale } = useLayout();
-  return <Text numberOfLines={numberOfLines} style={[{ fontFamily: F.head, fontSize: Math.round(size * scale), color, textAlign: 'center' }, style]}>{children}</Text>;
+  return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: F.head, fontSize: Math.round(size * scale), color, textAlign: 'center' }, style]}>{children}</Text>;
 };
-export const T = ({ children, size = 14, color = C.y300, style, med, numberOfLines }) => {
+export const T = ({ children, size = 14, color = C.y300, style, med, numberOfLines, selectable }) => {
   const { scale } = useLayout();
-  return <Text numberOfLines={numberOfLines} style={[{ fontFamily: med ? F.med : F.body, fontSize: Math.round(size * scale), color, textAlign: 'center' }, style]}>{children}</Text>;
+  return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: med ? F.med : F.body, fontSize: Math.round(size * scale), color, textAlign: 'center' }, style]}>{children}</Text>;
 };
 
 // Lays children out in `cols` equal columns with a gap (1 column on phones).

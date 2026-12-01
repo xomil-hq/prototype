@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, H, T, Btn, Panel, Field, TitleBar, LockedField, FieldError } from '../src/ui';
 import ContactField from '../src/ContactField';
+import UserIdCard from '../src/UserIdCard';
 import { api } from '../src/api';
 import { dobError, formatDob } from '../src/validate';
 import { C } from '../src/theme';
@@ -40,6 +41,7 @@ export default function Profile() {
           <T size={12} color={C.maroon}>Verify your profile</T>
           <T size={12} color={C.p700}>Complete your details to keep your account secure and trusted.</T>
         </View>
+        <UserIdCard userId={me?.userId} />
         <Label>Your name*</Label>
         {nameLocked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." style={dark} />
           : <Field value={name} onChangeText={setName} maxLength={60} style={dark} />}

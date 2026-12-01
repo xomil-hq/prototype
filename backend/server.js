@@ -25,6 +25,8 @@ const User = model('User', new Schema({
   // A phone/email is verified once the user has entered a code sent to it (at login, or when adding
   // it from Profile). Verified contacts are locked: they're how the person logs in.
   phoneVerified: Boolean, emailVerified: Boolean,
+  // Public 6Flames ID (e.g. "K7M2Q9"): shown on the profile, shared to be added as a friend.
+  userId: { type: String, unique: true, sparse: true },
   // "Flames" = friends you've met at a table, with what you share with them and your boundaries.
   flames: [{ user: { type: Schema.Types.ObjectId, ref: 'User' }, activities: [String], gifts: [String],
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
@@ -45,6 +47,28 @@ const Otp = model('Otp', new Schema({
 const hashCode = (id, code) => crypto.createHmac('sha256', SECRET).update(id + ':' + code).digest('hex');
 const OTP_TTL = 10 * 60e3, RESEND_AFTER = 30e3, MAX_ATTEMPTS = 5;
 
+// 6Flames IDs: 6 characters from an alphabet without look-alikes (no 0/O, 1/I/L), e.g. "K7M2Q9".
+const ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+async function newUserId() {
+  for (;;) {
+    const id = Array.from({ length: 6 }, () => ID_ALPHABET[crypto.randomInt(ID_ALPHABET.length)]).join('');
+    if (!(await User.exists({ userId: id }))) return id;
+  }
+}
+// Accepts "k7m2q9", "#K7M2Q9", "@K7M2Q9", "K7M 2Q9" -> "K7M2Q9"; '' if it can't be an ID.
+const normUserId = raw => {
+  const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^[A-Z0-9]{6}$/.test(s) ? s : '';
+};
+// Fields other people may see about a user.
+const PUBLIC = 'name userId';
+// Gives every account without a 6Flames ID one (accounts created before IDs existed).
+async function backfillUserIds() {
+  for (const u of await User.find({ userId: { $exists: false } }, '_id')) {
+    await User.updateOne({ _id: u._id, userId: { $exists: false } }, { $set: { userId: await newUserId() } }).catch(() => {});
+  }
+}
+
 // One shared connection, reused across requests (and across warm serverless invocations).
 let ready;
 function connectDB() {
@@ -61,6 +85,7 @@ async function maintenance() {
   await cleanupUsers();
   if (SEED_DEMO) await seedPeople();
   if (DEV) await seedMore();
+  await backfillUserIds();
 }
 
 const app = express();
@@ -155,7 +180,7 @@ app.post('/auth/verify', wrap(async (req, res) => {
   await checkCode(id, req.body.code);
   const k = contactKey(id);
   let user = await User.findOne({ [k]: id });
-  if (!user) user = await User.create({ [k]: id, [k + 'Verified']: true, loginWith: k, pendingUntil: new Date(Date.now() + PENDING_MS) });
+  if (!user) user = await User.create({ [k]: id, [k + 'Verified']: true, loginWith: k, userId: await newUserId(), pendingUntil: new Date(Date.now() + PENDING_MS) });
   else if (!user[k + 'Verified'] || !user.loginWith) {
     user[k + 'Verified'] = true; user.loginWith ||= k; await user.save();
   }
@@ -184,7 +209,11 @@ app.post('/me/contact/verify', auth, wrap(async (req, res) => {
   if (await User.exists({ _id: { $ne: me._id }, [k]: value })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
   res.json(meView(await User.findByIdAndUpdate(me._id, { $set: { [k]: value, [k + 'Verified']: true } }, { new: true })));
 }));
-app.get('/me', auth, wrap(async (req, res) => res.json(meView(await User.findById(req.uid)))));
+app.get('/me', auth, wrap(async (req, res) => {
+  let me = await User.findById(req.uid);
+  if (me && !me.userId) { me.userId = await newUserId(); await me.save(); } // older accounts get theirs on first load
+  res.json(meView(me));
+}));
 app.put('/me', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
   if (!me) throw fail(401, 'Unauthorized');
@@ -237,7 +266,7 @@ app.get('/events', auth, wrap(async (req, res) => {
 app.get('/events/:id', auth, wrap(async (req, res) => {
   const ev = await Event.findById(req.params.id);
   if (!ev) throw new Error('Event not found');
-  const booking = await Booking.findOne({ user: req.uid, event: ev.id, status: 'confirmed' }).populate('invited', 'name');
+  const booking = await Booking.findOne({ user: req.uid, event: ev.id, status: 'confirmed' }).populate('invited', PUBLIC);
   res.json({ ...ev.toObject(), booking });
 }));
 app.post('/events/:id/book', auth, wrap(async (req, res) => {
@@ -265,7 +294,7 @@ app.post('/events/:id/invite', auth, wrap(async (req, res) => {
     if (!ev) throw new Error('No seats left');
     b.invited.push(...add); await b.save();
   }
-  res.json(await b.populate('invited', 'name'));
+  res.json(await b.populate('invited', PUBLIC));
 }));
 app.post('/events/:id/decline', auth, wrap(async (req, res) => {
   res.json(await Booking.create({ user: req.uid, event: req.params.id, status: 'declined', reasons: req.body.reasons || [] }));
@@ -274,21 +303,34 @@ app.get('/bookings', auth, wrap(async (req, res) => res.json(await Booking.find(
 
 // People you've met on 6Flames (demo: every other user).
 app.get('/people', auth, wrap(async (req, res) =>
-  res.json(await User.find({ _id: { $ne: req.uid }, name: { $exists: true, $ne: '' } }, 'name').sort('name'))));
+  res.json(await User.find({ _id: { $ne: req.uid }, name: { $exists: true, $ne: '' } }, PUBLIC).sort('name'))));
 app.get('/flames', auth, wrap(async (req, res) => {
-  const me = await User.findById(req.uid).populate('flames.user', 'name');
+  const me = await User.findById(req.uid).populate('flames.user', PUBLIC);
   res.json(me.flames.filter(f => f.user));
 }));
+// Add a friend by their account id (`uid`, from lists in the app) or by their 6Flames ID (`userId`, typed in).
 app.post('/flames', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
-  if (!me.flames.some(f => String(f.user) === req.body.uid)) { me.flames.push({ user: req.body.uid }); await me.save(); }
-  res.json({ ok: true });
+  let friend;
+  if (req.body.userId !== undefined) {
+    const code = normUserId(req.body.userId);
+    if (!code) throw new Error('Enter a 6Flames ID, like K7M2Q9');
+    friend = await User.findOne({ userId: code, name: { $exists: true, $ne: '' } }, PUBLIC);
+    if (!friend) throw fail(404, 'No one has that 6Flames ID. Check it and try again.');
+  } else {
+    friend = await User.findById(req.body.uid, PUBLIC).catch(() => null);
+    if (!friend) throw fail(404, 'That person was not found');
+  }
+  if (friend.id === me.id) throw new Error('That’s your own 6Flames ID');
+  const already = me.flames.some(f => String(f.user) === friend.id);
+  if (!already) { me.flames.push({ user: friend._id }); await me.save(); }
+  res.json({ ok: true, already, friend });
 }));
 app.put('/flames/:uid', auth, wrap(async (req, res) => {
   const set = {};
   for (const k of ['activities', 'gifts', 'muted', 'blocked']) if (req.body[k] !== undefined) set['flames.$.' + k] = req.body[k];
   await User.updateOne({ _id: req.uid, 'flames.user': req.params.uid }, { $set: set });
-  const me = await User.findById(req.uid).populate('flames.user', 'name');
+  const me = await User.findById(req.uid).populate('flames.user', PUBLIC);
   res.json(me.flames.find(f => String(f.user._id) === req.params.uid));
 }));
 app.delete('/flames/:uid', auth, wrap(async (req, res) => {

@@ -5,6 +5,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, T, Panel, MenuList, Avatar, Field, IconBtn, BackBtn } from '../../src/ui';
 import TabHeader from '../../src/TabHeader';
+import UserIdCard from '../../src/UserIdCard';
 import { api } from '../../src/api';
 import { C } from '../../src/theme';
 import { useLayout } from '../../src/layout';
@@ -30,6 +31,18 @@ export default function Flames() {
     try { await api('/flames', { method: 'POST', body: { uid: p._id } }); load(); setView('friends'); }
     catch (e) { Alert.alert('Oops', e.message); }
   };
+  // Add someone by the 6Flames ID they shared (shown on their Profile).
+  const [code, setCode] = useState(''), [adding, setAdding] = useState(false), [me, setMe] = useState(null);
+  useFocusEffect(useCallback(() => { api('/me').then(setMe).catch(() => {}); }, []));
+  const codeOk = code.replace(/[^a-z0-9]/gi, '').length === 6;
+  const addById = async () => {
+    setAdding(true);
+    try {
+      const r = await api('/flames', { method: 'POST', body: { userId: code } });
+      setCode(''); load(); setView('friends');
+      Alert.alert(r.already ? 'Already in Your Flames' : 'Added', `${r.friend.name} ${r.already ? 'is already' : 'is now'} in Your Flames.`);
+    } catch (e) { Alert.alert('Could not add', e.message); } finally { setAdding(false); }
+  };
   const match = n => n.toLowerCase().includes(q.toLowerCase());
   const others = people.filter(p => !flames.some(f => f.user._id === p._id) && match(p.name));
 
@@ -46,10 +59,23 @@ export default function Flames() {
         <Person desktop={desktop} add onPress={() => setView('add')} />
       </View>
       {!flames.length && <T size={12} color={C.p700}>Add people you've met at a table to Your Flames.</T>}
+      <UserIdCard userId={me?.userId} />
     </Panel>);
   else body = (
-    <Panel title="Met on 6Flames">
+    <Panel title="Add to Your Flames">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><BackBtn bg={C.maroon} onPress={() => setView('friends')} /></View>
+      <T size={12} color={C.p700} style={{ textAlign: 'left' }}>Add by 6Flames ID</T>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <View style={{ flex: 1 }}>
+          <Field value={code} onChangeText={v => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} onSubmitEditing={() => codeOk && addById()}
+            autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="e.g. K7M2Q9" style={{ letterSpacing: 3 }} />
+        </View>
+        <Pressable onPress={addById} disabled={!codeOk || adding} accessibilityLabel="Add by ID"
+          style={{ paddingHorizontal: 16, height: 40, borderRadius: 20, justifyContent: 'center', backgroundColor: C.maroon, opacity: !codeOk || adding ? 0.5 : 1 }}>
+          <T size={13} med>Add</T>
+        </Pressable>
+      </View>
+      <T size={12} color={C.p700} style={{ textAlign: 'left', marginTop: 6 }}>Or pick someone you've met</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{others.map(p => <Person desktop={desktop} key={p._id} name={p.name} onPress={() => add(p)} />)}</View>
       {!others.length && <T size={12} color={C.p700}>Everyone you've met is already in Your Flames.</T>}
       <T size={10} color={C.p700}>Tap someone to add them to Your Flames.</T>
