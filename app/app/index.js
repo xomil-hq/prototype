@@ -7,7 +7,7 @@ import { api } from '../src/api';
 import { Logo } from '../src/ui';
 import { C } from '../src/theme';
 
-const MIN_SPLASH_MS = 500; // just long enough not to flash; the session check runs at the same time
+const MIN_SPLASH_MS = 1500; // the splash stays this long; the session check runs at the same time
 
 export default function Splash() {
   const router = useRouter();
