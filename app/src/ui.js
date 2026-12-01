@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, Platform } from 'react-native';
 import Svg, { Ellipse, Circle } from 'react-native-svg';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
+import MaterialCommunityIcons from './FlamesIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, R } from './theme';
 import { useLayout } from './layout';

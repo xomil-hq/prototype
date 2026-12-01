@@ -48,19 +48,31 @@ const OTP_TTL = 10 * 60e3, RESEND_AFTER = 30e3, MAX_ATTEMPTS = 5;
 // One shared connection, reused across requests (and across warm serverless invocations).
 let ready;
 function connectDB() {
-  if (!ready) ready = mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 }).then(async () => {
-    await seed();
-    await cleanupUsers();
-    if (SEED_DEMO) await seedPeople();
-    if (DEV) await seedMore();
+  if (!ready) ready = mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000, maxPoolSize: 10 }).then(async () => {
+    // Only an empty database must be seeded before the first request is answered.
+    if (!(await Event.exists({}))) await seed();
+    // Tidy-up and demo data run in the background so a cold start doesn't wait on ~15 queries.
+    maintenance().catch(e => console.error('Startup maintenance failed:', e.message));
   }).catch(e => { ready = null; throw e; });
   return ready;
+}
+async function maintenance() {
+  await seed(); // removes duplicate demo events left by earlier parallel starts
+  await cleanupUsers();
+  if (SEED_DEMO) await seedPeople();
+  if (DEV) await seedMore();
 }
 
 const app = express();
 // CORS_ORIGIN: comma-separated list of allowed web origins (e.g. https://6flames.vercel.app). Unset = allow all.
 const origins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
-app.use(cors(origins.length ? { origin: origins } : undefined), express.json());
+app.use(cors(origins.length ? { origin: origins, exposedHeaders: ['Server-Timing'] } : { exposedHeaders: ['Server-Timing'] }), express.json());
+// Server-Timing header on every JSON response: total time spent in the API (visible in browser dev tools).
+app.use((req, res, next) => {
+  const t0 = process.hrtime.bigint(), json = res.json.bind(res);
+  res.json = body => { res.set('Server-Timing', `app;dur=${(Number(process.hrtime.bigint() - t0) / 1e6).toFixed(1)}`); return json(body); };
+  next();
+});
 app.use((req, res, next) => connectDB().then(() => next(), e => { console.error('DB connection failed:', e.message); res.status(503).json({ error: 'Service unavailable, try again shortly' }); }));
 const wrap = fn => (req, res) => fn(req, res).catch(e => res.status(e.status || 400).json({ error: e.message }));
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -325,7 +337,15 @@ async function seedMore() {
   ];
   await upsertEvents(more);
 }
-app.get('/', (req, res) => res.json({ ok: true, service: '6flames-api' }));
+// Health check. `/?ping=1` also reports where the function runs and the round trip to the database.
+app.get('/', wrap(async (req, res) => {
+  const out = { ok: true, service: '6flames-api' };
+  if (req.query.ping) {
+    const t = Date.now(); await mongoose.connection.db.admin().ping();
+    Object.assign(out, { region: process.env.VERCEL_REGION || 'local', dbPingMs: Date.now() - t });
+  }
+  res.json(out);
+}));
 
 // Vercel imports this file and uses `app` as the request handler (see api/index.js).
 module.exports = app;

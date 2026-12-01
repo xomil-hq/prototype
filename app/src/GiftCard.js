@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Pressable } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from './FlamesIcon';
 import { H, T } from './ui';
 import { C, R } from './theme';
 
