@@ -212,3 +212,6 @@ export function LockedField({ value, hint, style, hintColor = C.p700 }) {
     </View>
   );
 }
+
+// Small inline error under a field. Shows nothing when `msg` is empty.
+export const FieldError = ({ msg, color = C.pink }) => (msg ? <T size={11} color={color} style={{ textAlign: 'left' }}>{msg}</T> : null);

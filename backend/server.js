@@ -81,12 +81,36 @@ const auth = (req, res, next) => {
   catch { res.status(401).json({ error: 'Unauthorized' }); }
 };
 
+// Date of birth: YYYY-MM-DD, a real date, not in the future, age 18-100 (same as app/src/validate.js).
+function dobError(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+  if (!m) return 'Date of birth must be in the format YYYY-MM-DD';
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return 'That date doesn’t exist';
+  const now = new Date();
+  if (date > now) return 'Date of birth can’t be in the future';
+  let age = now.getUTCFullYear() - y;
+  if (now.getUTCMonth() < mo - 1 || (now.getUTCMonth() === mo - 1 && now.getUTCDate() < d)) age--;
+  if (age < 18) return 'You must be at least 18 to join 6Flames';
+  if (age > 100) return 'Please check the year';
+  return '';
+}
+// Guardrails (same rules as app/src/validate.js):
+//   email: a normal address ending in ".com"; phone: Indian mobile, 10 digits starting 6-9, stored as +91XXXXXXXXXX.
 const normId = raw => {
   const s = String(raw || '').trim().toLowerCase();
-  if (s.includes('@')) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new Error('Enter a valid email address'); return s; }
-  const phone = s.replace(/[\s()-]/g, '');
-  if (!/^\+\d{8,15}$/.test(phone)) throw new Error('Enter a valid phone number');
-  return phone;
+  if (s.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new Error('Enter a valid email address');
+    if (!s.endsWith('.com')) throw new Error('Email must end with .com');
+    return s;
+  }
+  let d = s.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length !== 10) throw new Error('Phone number must be exactly 10 digits');
+  if (!/^[6-9]/.test(d)) throw new Error('Enter a valid mobile number (starts with 6, 7, 8 or 9)');
+  return '+91' + d;
 };
 
 // One-time codes (login, and verifying a phone/email added from Profile).
@@ -165,6 +189,8 @@ app.put('/me', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
   if (!me) throw fail(401, 'Unauthorized');
   const { gender, birthday, quiz, onboarded, saveInfo } = req.body;
+  if (birthday !== undefined) { const err = dobError(birthday); if (err) throw new Error(err); }
+  if (gender !== undefined && !['Female', 'Male', 'Other'].includes(gender)) throw new Error('Choose Female, Male or Other');
   const set = { gender, birthday, quiz, onboarded, saveInfo };
   const unset = {};
   // The name is set once, at sign-up, and can't be changed afterwards.
