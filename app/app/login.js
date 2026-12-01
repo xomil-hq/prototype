@@ -13,7 +13,7 @@ export default function Login() {
   const go = async () => {
     const id = mode === 'phone' ? '+91' + val.replace(/\D/g, '') : val;
     setBusy(true);
-    try { const r = await api('/auth/otp', { method: 'POST', body: { id } }); router.push({ pathname: '/otp', params: { id, dev: r.devOtp || '' } }); }
+    try { const r = await api('/auth/otp', { method: 'POST', body: { id } }); router.push({ pathname: '/otp', params: { id, dev: r.devOtp || '', via: r.sentVia || '' } }); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
   };
   const Tab = ({ m, icon }) => (

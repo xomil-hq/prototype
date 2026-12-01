@@ -14,17 +14,22 @@ const toValue = (kind, raw) => {
   return digits.startsWith('+') ? digits : '+91' + digits; // India by default
 };
 
+const VIA = { sms: 'by SMS', whatsapp: 'on WhatsApp', email: 'by email' };
+
 export default function ContactField({ kind, value, verified, onVerified, style, hintColor = C.p700 }) {
   const [text, setText] = useState(value || ''), [sent, setSent] = useState(''), [code, setCode] = useState('');
-  const [dev, setDev] = useState(''), [busy, setBusy] = useState(false);
+  const [dev, setDev] = useState(''), [busy, setBusy] = useState(false), [via, setVia] = useState('');
   const what = kind === 'email' ? 'email' : 'phone number';
   if (verified) return <LockedField value={value} hint={`Verified. You can log in with this ${what}.`} style={style} hintColor={hintColor} />;
 
-  const send = async () => {
-    const v = toValue(kind, text);
+  // First send goes by SMS for phones; "Resend" asks for WhatsApp in case the SMS didn't arrive.
+  const send = async resend => {
+    const v = resend ? sent : toValue(kind, text);
     setBusy(true);
-    try { const r = await api('/me/contact/otp', { method: 'POST', body: { value: v } }); setSent(v); setDev(r.devOtp || ''); setCode(''); }
-    catch (e) { Alert.alert('Could not send the code', e.message); } finally { setBusy(false); }
+    try {
+      const r = await api('/me/contact/otp', { method: 'POST', body: { value: v, ...(resend && kind === 'phone' && { channel: 'whatsapp' }) } });
+      setSent(v); setVia(r.sentVia || ''); setDev(r.devOtp || ''); setCode('');
+    } catch (e) { Alert.alert('Could not send the code', e.message); } finally { setBusy(false); }
   };
   const confirm = async () => {
     setBusy(true);
@@ -45,11 +50,11 @@ export default function ContactField({ kind, value, verified, onVerified, style,
             keyboardType={kind === 'email' ? 'email-address' : 'phone-pad'} autoCapitalize="none"
             placeholder={kind === 'email' ? 'you@gmail.com' : '+91 phone number'} style={style} />
         </View>
-        {!sent && <Small label="Verify" onPress={send} disabled={busy || !text.trim()} />}
+        {!sent && <Small label="Verify" onPress={() => send(false)} disabled={busy || !text.trim()} />}
       </View>
       {sent ? (
         <View style={{ gap: 6, padding: 10, borderRadius: R.s, backgroundColor: C.maroon }}>
-          <T size={11} color={C.y100} style={{ textAlign: 'left' }}>Enter the 4-digit code we sent to {sent}.</T>
+          <T size={11} color={C.y100} style={{ textAlign: 'left' }}>Enter the 4-digit code we sent {VIA[via] ? VIA[via] + ' ' : ''}to {sent}.</T>
           {dev ? <T size={11} style={{ textAlign: 'left' }}>Dev mode: your code is {dev}</T> : null}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
@@ -58,7 +63,8 @@ export default function ContactField({ kind, value, verified, onVerified, style,
             </View>
             <Small label="Confirm" onPress={confirm} disabled={busy || code.length < 4} />
           </View>
-          <Pressable onPress={send} disabled={busy}><T size={11} color={C.pink} style={{ textAlign: 'left', textDecorationLine: 'underline' }}>Resend code</T></Pressable>
+          <Pressable onPress={() => send(true)} disabled={busy}><T size={11} color={C.pink} style={{ textAlign: 'left', textDecorationLine: 'underline' }}>
+            {kind === 'phone' ? "Didn't get it? Resend on WhatsApp" : 'Resend code'}</T></Pressable>
         </View>
       ) : <T size={11} color={hintColor} style={{ textAlign: 'left' }}>{value ? 'Not verified yet. Tap Verify to confirm it with a code.' : `Add your ${what} and confirm it with a code.`}</T>}
     </View>

@@ -2,7 +2,9 @@
 // A channel is "configured" when its environment variables are set:
 //   Phone, by WhatsApp (Twilio): TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (your WhatsApp sender,
 //          or the sandbox number +14155238886). For real users add TWILIO_CONTENT_SID: an approved
-//          authentication template whose variable {{1}} is the code. Takes priority over SMS when set.
+//          authentication template whose variable {{1}} is the code.
+//   Phone codes go by SMS first; if SMS isn't set up or fails, WhatsApp is used. A resend can ask for
+//   WhatsApp first (channel 'whatsapp'), falling back to SMS.
 //   Phone, by SMS (Twilio):      TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM (a Twilio number) or TWILIO_MESSAGING_SERVICE_SID
 //   Email, option 1 (no domain needed): SMTP_USER + SMTP_PASS. Defaults to Gmail (smtp.gmail.com:465);
 //          SMTP_PASS is a Google *App Password* (needs 2-Step Verification on that Google account).
@@ -13,7 +15,8 @@ const nodemailer = require('nodemailer');
 const env = process.env;
 const twilioReady = () => !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN);
 const whatsappReady = () => twilioReady() && !!env.TWILIO_WHATSAPP_FROM;
-const smsReady = () => whatsappReady() || (twilioReady() && !!(env.TWILIO_FROM || env.TWILIO_MESSAGING_SERVICE_SID));
+const smsOnlyReady = () => twilioReady() && !!(env.TWILIO_FROM || env.TWILIO_MESSAGING_SERVICE_SID);
+const smsReady = () => whatsappReady() || smsOnlyReady(); // any way to reach a phone
 const smtpReady = () => !!(env.SMTP_USER && env.SMTP_PASS);
 const resendReady = () => !!(env.RESEND_API_KEY && env.MAIL_FROM);
 const emailReady = () => smtpReady() || resendReady();
@@ -21,8 +24,7 @@ const isEmail = id => id.includes('@');
 const channelReady = id => (isEmail(id) ? emailReady() : smsReady());
 
 // One Twilio Messages call for both channels. WhatsApp numbers are prefixed "whatsapp:".
-async function sendPhone(to, code, text) {
-  const wa = whatsappReady();
+async function sendPhone(to, code, text, wa) {
   const body = new URLSearchParams({ To: wa ? 'whatsapp:' + to : to });
   if (wa) {
     body.set('From', 'whatsapp:' + env.TWILIO_WHATSAPP_FROM.replace(/^whatsapp:/, ''));
@@ -82,9 +84,20 @@ async function sendResend(to, code) {
   }
 }
 
-async function sendCode(id, code) {
-  if (isEmail(id)) return smtpReady() ? sendSmtp(id, code) : sendResend(id, code);
-  return sendPhone(id, code, `Your 6Flames code is ${code}. It expires in 10 minutes.`);
+// Sends the code and returns the channel used: 'email' | 'sms' | 'whatsapp'.
+// For phones, `prefer` sets the order ('sms' default, 'whatsapp' for resends); if the first channel
+// isn't set up or fails, the other is tried.
+async function sendCode(id, code, prefer = 'sms') {
+  if (isEmail(id)) { await (smtpReady() ? sendSmtp(id, code) : sendResend(id, code)); return 'email'; }
+  const text = `Your 6Flames code is ${code}. It expires in 10 minutes.`;
+  const order = (prefer === 'whatsapp' ? ['whatsapp', 'sms'] : ['sms', 'whatsapp'])
+    .filter(c => (c === 'whatsapp' ? whatsappReady() : smsOnlyReady()));
+  let lastErr;
+  for (const c of order) {
+    try { await sendPhone(id, code, text, c === 'whatsapp'); return c; }
+    catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('Phone codes are not available right now.');
 }
 
 module.exports = { sendCode, channelReady };
