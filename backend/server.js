@@ -93,18 +93,20 @@ const normId = raw => {
 // `key` names the code in the database; `to` is the phone/email it is sent to.
 // Real SMS/email when that channel is configured; in dev without a provider the code is 1234
 // and is returned to the app so you can test.
-async function issueCode(key, to) {
+// `channel`: for phones, 'whatsapp' asks for WhatsApp first (used by "Resend"); default is SMS first.
+async function issueCode(key, to, channel) {
   const real = channelReady(to);
-  if (!real && !DEV) throw fail(503, to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'SMS codes are not available right now. Try your email.');
+  if (!real && !DEV) throw fail(503, to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'Phone codes are not available right now. Try your email.');
   const prev = await Otp.findOne({ id: key });
   if (prev && Date.now() - prev.sentAt < RESEND_AFTER) throw fail(429, 'Please wait a few seconds before asking for a new code');
   const code = real ? String(crypto.randomInt(1000, 10000)) : '1234';
   await Otp.findOneAndUpdate({ id: key }, { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
+  let sentVia = to.includes('@') ? 'email' : channel === 'whatsapp' ? 'whatsapp' : 'sms';
   if (real) {
-    try { await sendCode(to, code); }
+    try { sentVia = await sendCode(to, code, channel === 'whatsapp' ? 'whatsapp' : 'sms'); }
     catch (e) { await Otp.deleteOne({ id: key }); throw fail(502, e.message); }
   }
-  return { ok: true, ...(!real && { devOtp: code }) };
+  return { ok: true, sentVia, ...(!real && { devOtp: code }) };
 }
 async function checkCode(key, code) {
   const otp = await Otp.findOne({ id: key });
@@ -122,7 +124,7 @@ const contactKey = v => (v.includes('@') ? 'email' : 'phone');
 // Login: a code to the phone/email; entering it signs in and marks that contact verified (locked).
 app.post('/auth/otp', wrap(async (req, res) => {
   const id = normId(req.body.id);
-  res.json(await issueCode(id, id));
+  res.json(await issueCode(id, id, req.body.channel));
 }));
 app.post('/auth/verify', wrap(async (req, res) => {
   const id = normId(req.body.id);
@@ -147,7 +149,7 @@ app.post('/me/contact/otp', auth, wrap(async (req, res) => {
   const value = normId(req.body.value), k = contactKey(value);
   if (isVerified(me, k)) throw fail(403, `Your ${k === 'email' ? 'email' : 'phone number'} is already verified and can't be changed.`);
   if (await User.exists({ _id: { $ne: me._id }, [k]: value })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
-  res.json(await issueCode(`link:${me.id}:${value}`, value));
+  res.json(await issueCode(`link:${me.id}:${value}`, value, req.body.channel));
 }));
 app.post('/me/contact/verify', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
