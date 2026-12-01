@@ -24,26 +24,44 @@ const isEmail = id => id.includes('@');
 const channelReady = id => (isEmail(id) ? emailReady() : smsReady());
 
 // One Twilio Messages call for both channels. WhatsApp numbers are prefixed "whatsapp:".
+// Twilio wants full international numbers (E.164). The API stores Indian numbers as +91XXXXXXXXXX;
+// this also covers a bare 10-digit number so nothing is ever sent without the country code.
+const e164 = n => {
+  const d = String(n).replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) return d;
+  const digits = d.replace(/\D/g, '');
+  return digits.length === 10 ? '+91' + digits : '+' + digits;
+};
+// What Twilio's error codes mean, for the logs and a clearer message to the user.
+const TWILIO_ERRORS = {
+  21654: ['Twilio needs a message template (ContentSid). Set TWILIO_CONTENT_SID.', 'WhatsApp codes aren’t set up yet. Please log in with your email for now.'],
+  63016: ['Outside the 24h window: WhatsApp needs an approved template. Set TWILIO_CONTENT_SID.', 'WhatsApp codes aren’t set up yet. Please log in with your email for now.'],
+  63015: ['This number has not joined the WhatsApp sandbox (send "join <code>" to the sandbox number first).', 'This number hasn’t joined our WhatsApp test yet. Please log in with your email for now.'],
+  63007: ['TWILIO_WHATSAPP_FROM is not a WhatsApp sender on this Twilio account.', 'WhatsApp codes aren’t set up yet. Please log in with your email for now.'],
+  572006: ['Twilio trial accounts can only send predefined SMS templates. Upgrade the account or set TWILIO_SMS_CONTENT_SID.', 'SMS codes aren’t available yet. Try WhatsApp or log in with your email.'],
+  21608: ['Twilio trial accounts can only send SMS to verified numbers (Console > Verified Caller IDs).', 'SMS codes aren’t available for this number yet. Try WhatsApp or log in with your email.'],
+  21211: ['Invalid "To" number.', 'That phone number doesn’t look right. Check it and try again.'],
+};
+
 async function sendPhone(to, code, text, wa) {
-  const body = new URLSearchParams({ To: wa ? 'whatsapp:' + to : to });
-  if (wa) {
-    body.set('From', 'whatsapp:' + env.TWILIO_WHATSAPP_FROM.replace(/^whatsapp:/, ''));
-    // Outside the sandbox, WhatsApp only allows business-initiated messages from an approved template.
-    if (env.TWILIO_CONTENT_SID) { body.set('ContentSid', env.TWILIO_CONTENT_SID); body.set('ContentVariables', JSON.stringify({ 1: code })); }
-    else body.set('Body', text);
-  } else {
-    body.set('Body', text);
-    if (env.TWILIO_MESSAGING_SERVICE_SID) body.set('MessagingServiceSid', env.TWILIO_MESSAGING_SERVICE_SID);
-    else body.set('From', env.TWILIO_FROM);
-  }
+  const num = e164(to);
+  const body = new URLSearchParams({ To: wa ? 'whatsapp:' + num : num });
+  // A Content template (HX...) with the code as variable {{1}}. WhatsApp requires one; SMS can use one too.
+  const tpl = wa ? env.TWILIO_CONTENT_SID : env.TWILIO_SMS_CONTENT_SID;
+  if (tpl) { body.set('ContentSid', tpl); body.set('ContentVariables', JSON.stringify({ 1: code })); }
+  else body.set('Body', text);
+  if (wa) body.set('From', 'whatsapp:' + e164(env.TWILIO_WHATSAPP_FROM.replace(/^whatsapp:/, '')));
+  else if (env.TWILIO_MESSAGING_SERVICE_SID) body.set('MessagingServiceSid', env.TWILIO_MESSAGING_SERVICE_SID);
+  else body.set('From', e164(env.TWILIO_FROM));
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`, {
     method: 'POST', body,
     headers: { Authorization: 'Basic ' + Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString('base64') },
   });
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
-    console.error('Twilio send failed', wa ? '(whatsapp)' : '(sms)', r.status, j.code, j.message);
-    throw new Error(wa ? 'Could not send the WhatsApp code. Check the number has WhatsApp and try again.' : 'Could not send the SMS. Check the number and try again.');
+    const known = TWILIO_ERRORS[j.code];
+    console.error('Twilio send failed', wa ? '(whatsapp)' : '(sms)', 'to +' + num.slice(1, 3) + '******' + num.slice(-2), r.status, j.code, j.message, known ? '-> ' + known[0] : '');
+    throw new Error(known ? known[1] : wa ? 'Could not send the WhatsApp code. Check the number has WhatsApp and try again.' : 'Could not send the SMS. Check the number and try again.');
   }
 }
 
