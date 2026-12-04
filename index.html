@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flames</title>
+<meta name="theme-color" content="#1C0A0C">
+<meta name="description" content="Small tables of 4 to 12 strangers, matched on how you like to talk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..600&family=Instrument+Sans:wght@400;500;600&family=Shrikhand&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Supper-club night room. One burgundy-tinted neutral ramp, cream text, tangerine kept for the primary action only.
+     Moodboard flavour colours appear only as data: a 4px stripe per table, seat dots, the flavour reveal and flavour card.
+     Layout: phone-sized app beside a plain intro column; the app fills the screen on phones. Spacing on a 4px grid. */
+  --bg:#1C0A0C;
+  --surface-1:#2A1316;
+  --surface-2:#361C1F;
+  --surface-3:#45282B;
+  --line:#4A2E31;
+  --text-1:#F4E9DC;
+  --text-2:#CDB8AD;
+  --text-3:#A08880;
+  --accent:#F05A28;
+  --accent-hover:#FF6B3A;
+  --accent-ink:#1C0A0C;
+  --ok:#93B87F;
+  --warn:#E8A33D;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --f-brand:'Shrikhand',Georgia,serif;
+  --f-display:'Bodoni Moda',Didot,'Bodoni 72',Georgia,serif;
+  --f-ui:'Instrument Sans',-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text-1);font-family:var(--f-ui);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:500}
+p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- stage ---------- */
+.stage{height:100%;display:grid;grid-template-columns:minmax(280px,400px) 390px;gap:64px;justify-content:center;align-items:center;padding:24px}
+.intro{display:grid;gap:24px;align-content:center}
+.intro .wordmark{font-family:var(--f-brand);font-size:88px;line-height:1;color:var(--text-1)}
+.intro .tag{font-family:var(--f-display);font-size:24px;line-height:32px;color:var(--text-2);max-width:20ch}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.steps li{display:grid;grid-template-columns:20px 1fr;gap:12px}
+.steps b{font-weight:500;color:var(--text-3);font-variant-numeric:tabular-nums}
+.steps strong{display:block;font-weight:600}
+.steps span{display:block;color:var(--text-2);font-size:14px;line-height:20px;margin-top:4px}
+.intro .foot{font-size:12px;line-height:16px;color:var(--text-3);border-top:1px solid var(--line);padding-top:16px}
+
+.phone{position:relative;width:390px;height:min(844px,100%);min-height:600px;border-radius:44px;border:8px solid #0E0405;overflow:hidden;overflow:clip;background:var(--bg)}
+.screen{position:absolute;inset:0;display:grid;grid-template-rows:1fr auto;overflow:hidden;overflow:clip}
+#view{overflow-y:auto;overflow-x:hidden;padding:20px 16px 32px}
+@media (max-width:900px){
+  .stage{grid-template-columns:1fr;padding:0;gap:0}
+  .intro{display:none}
+  .phone{width:100%;height:100%;min-height:0;border:0;border-radius:0}
+}
+
+/* ---------- shared ---------- */
+.notice{font-size:14px;line-height:20px;padding:12px;border-radius:8px;background:var(--surface-2);color:var(--text-2);margin-bottom:16px}
+.page-h{font-family:var(--f-display);font-size:32px;line-height:40px;font-weight:500;margin-top:8px}
+.page-sub{color:var(--text-2);font-size:14px;line-height:20px;margin:4px 0 20px}
+.sec-h{font-size:14px;line-height:20px;font-weight:600;margin:32px 0 12px;display:flex;justify-content:space-between;align-items:baseline}
+.sec-h em{font-style:normal;color:var(--text-3);font-weight:500;font-variant-numeric:tabular-nums}
+.btn{border:0;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px;line-height:24px;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .2s var(--ease)}
+.btn:hover{background:var(--accent-hover)}
+.btn.secondary{background:var(--surface-2);color:var(--text-1)}
+.btn.secondary:hover{background:var(--surface-3)}
+.btn.onflav{background:var(--fg);color:var(--c)}
+.btn.block{width:100%}
+.btn svg{width:20px;height:20px;flex:none}
+.btn[disabled]{background:var(--surface-2);color:var(--text-3);cursor:not-allowed}
+.link{background:none;border:0;padding:4px 0;color:var(--text-2);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.empty{background:var(--surface-1);border-radius:12px;padding:16px;color:var(--text-2);font-size:14px;line-height:20px;display:grid;gap:12px;justify-items:start}
+.muted{color:var(--text-3);font-size:12px;line-height:16px}
+
+/* colour as data: a 4px flavour stripe */
+.striped{position:relative;overflow:hidden}
+.striped::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.fdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+
+/* ---------- discover ---------- */
+.d-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+.brand{font-family:var(--f-brand);font-size:28px;line-height:32px;color:var(--text-1)}
+.city{position:relative}
+.city select{appearance:none;background:var(--surface-2);border:0;border-radius:999px;padding:8px 36px 8px 16px;font-size:14px;line-height:20px;font-weight:500}
+.city::after{content:"";position:absolute;right:16px;top:50%;width:6px;height:6px;border-right:1.75px solid var(--text-2);border-bottom:1.75px solid var(--text-2);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.city option{background:var(--bg)}
+.d-title{font-family:var(--f-display);font-size:32px;line-height:40px;font-weight:500}
+.d-sub{color:var(--text-2);font-size:14px;line-height:20px;margin:4px 0 20px}
+.feature{display:grid;gap:8px;width:100%;text-align:left;border:0;border-radius:12px;padding:16px 16px 16px 20px;background:var(--surface-1);color:var(--text-1);transition:background-color .2s var(--ease)}
+.feature:hover,.ecard:hover,.mini:hover{background:var(--surface-2)}
+.feature .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;line-height:20px;color:var(--text-2)}
+.feature .row b{color:var(--text-1);font-weight:600;font-variant-numeric:tabular-nums}
+.feature h3{font-family:var(--f-display);font-weight:500;font-size:28px;line-height:32px}
+.feature .meta{font-size:14px;line-height:20px;color:var(--text-2)}
+.feature .why{font-size:14px;line-height:20px;color:var(--text-1);border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:24px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;background:var(--surface-1);border-radius:999px;padding:8px 12px;font-size:14px;line-height:20px;font-weight:500;color:var(--text-2)}
+.chip[aria-pressed="true"]{background:var(--text-1);color:var(--bg)}
+.list{display:grid;gap:8px;margin-top:16px}
+.ecard{display:grid;gap:4px;width:100%;text-align:left;border:0;border-radius:12px;padding:12px 16px 16px 20px;background:var(--surface-1);color:var(--text-1);transition:background-color .2s var(--ease)}
+.ehead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--text-2)}
+.ehead span{display:inline-flex;align-items:center;gap:8px}
+.ehead .price{color:var(--text-1);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.etitle{font-family:var(--f-display);font-weight:500;font-size:20px;line-height:24px;margin-top:4px}
+.emeta{font-size:14px;line-height:20px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.efoot{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.pill{font-size:12px;line-height:16px;font-weight:500;padding:4px 8px;border-radius:999px;background:var(--surface-2);color:var(--text-2);font-variant-numeric:tabular-nums}
+.pill.strong{color:var(--text-1)}
+.pill.ok{color:var(--ok)}
+.pill.warn{color:var(--warn)}
+.leader{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums}
+.leader::before{content:"";order:2;flex:1;border-bottom:1px dotted var(--line);transform:translateY(-4px)}
+.leader span:first-child{order:1;color:var(--text-2)}
+.leader span:last-child{order:3;font-weight:500;text-align:right}
+
+/* ---------- sheet (event detail) ---------- */
+#sheet{position:absolute;inset:0;z-index:20;background:var(--bg);color:var(--text-1);transform:translateY(100%);visibility:hidden;transition:transform .28s var(--ease),visibility 0s linear .28s;overflow-y:auto}
+#sheet.open{transform:none;visibility:visible;transition:transform .28s var(--ease)}
+.s-top{padding:12px 16px 24px;border-top:4px solid var(--c)}
+.s-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.iconbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface-2);color:var(--text-1);display:grid;place-items:center;transition:background-color .2s var(--ease)}
+.iconbtn:hover{background:var(--surface-3)}
+.iconbtn svg{width:20px;height:20px}
+.s-kind{font-size:14px;line-height:20px;color:var(--text-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.s-title{font-family:var(--f-display);font-weight:500;font-size:32px;line-height:40px;margin:8px 0}
+.s-host{font-size:14px;line-height:20px;color:var(--text-2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;padding:4px 8px;border-radius:999px;background:var(--surface-2);color:var(--ok)}
+.badge svg{width:12px;height:12px}
+.s-body{padding:0 16px 24px;display:grid;gap:32px}
+.matchbox{display:grid;gap:8px;background:var(--surface-1);border-radius:12px;padding:16px}
+.matchbox .h{display:flex;align-items:baseline;gap:8px}
+.matchbox .h b{font-size:24px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.matchbox .h span{font-size:14px;line-height:20px;color:var(--text-2)}
+.reasons{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;line-height:20px;color:var(--text-2)}
+.reasons li{display:grid;grid-template-columns:16px 1fr;gap:4px}
+.reasons li::before{content:"";width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ok)}
+.reasons li.no::before{background:var(--warn)}
+.block-h{font-size:14px;line-height:20px;font-weight:600;margin-bottom:12px}
+.table-viz{position:relative;width:224px;height:224px;margin:0 auto}
+.table-viz .top{position:absolute;inset:44px;border-radius:50%;background:var(--surface-1);border:1px solid var(--line);display:grid;place-items:center;text-align:center}
+.table-viz .top b{display:block;font-size:24px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.table-viz .top span{display:block;font-size:12px;line-height:16px;color:var(--text-2)}
+.seat{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;line-height:1;background:var(--c);color:var(--fg);border:2px solid var(--bg)}
+.seat.empty{background:transparent;border:1.5px dashed var(--text-3)}
+.seat.me{outline:2px solid var(--text-1);outline-offset:2px}
+.seated-note{text-align:center;font-size:14px;line-height:20px;color:var(--text-2);margin-top:12px}
+.details{display:grid;gap:8px}
+.safety{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;line-height:20px;color:var(--text-2)}
+.safety li{display:flex;gap:8px;align-items:flex-start}
+.safety svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--ok)}
+.safety li.pending svg{color:var(--warn)}
+.desc{font-size:16px;line-height:24px;max-width:62ch}
+.s-cta{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:16px;display:grid;gap:8px}
+.s-cta .hint{font-size:12px;line-height:16px;color:var(--text-3);text-align:center}
+
+/* ---------- modal + ticket ---------- */
+#modal{position:absolute;inset:0;z-index:40;background:rgba(10,3,4,.76);display:none;align-items:center;justify-content:center;padding:24px}
+#modal.open{display:flex}
+.ticket{width:100%;max-width:340px;background:var(--surface-1);color:var(--text-1);border-radius:16px;overflow:hidden}
+.ticket .t-top{border-top:4px solid var(--c);padding:16px 16px 8px;display:flex;justify-content:space-between;gap:8px;font-size:14px;line-height:20px;color:var(--text-2)}
+.ticket .t-main{padding:0 16px 16px;display:grid;gap:8px}
+.ticket h3{font-family:var(--f-display);font-size:24px;line-height:32px;font-weight:500;margin-bottom:4px}
+.t-div{border-top:1px dashed var(--line);margin:0 16px}
+.ticket .t-foot{padding:16px;display:grid;gap:8px}
+.ticket .code{font-size:32px;line-height:40px;font-weight:600;letter-spacing:.04em;text-align:center;font-variant-numeric:tabular-nums}
+.ticket .code-lbl{text-align:center;font-size:12px;line-height:16px;color:var(--text-3)}
+.copybox{width:100%;min-height:112px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text-1);padding:12px;font-size:14px;line-height:20px}
+
+/* ---------- toast ---------- */
+#toast{position:absolute;left:16px;right:16px;bottom:88px;z-index:60;background:var(--surface-3);color:var(--text-1);border-radius:10px;padding:12px 16px;font-size:14px;line-height:20px;font-weight:500;transform:translateY(8px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease),transform .2s var(--ease)}
+#toast.show{transform:none;opacity:1}
+
+/* ---------- tab bar ---------- */
+.tabbar{display:grid;grid-template-columns:repeat(6,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);position:relative;z-index:10}
+.tab{border:0;background:none;display:grid;justify-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--text-3);padding:4px 0;transition:color .2s var(--ease)}
+.tab svg{width:24px;height:24px}
+.tab:hover{color:var(--text-2)}
+.tab[aria-current="page"]{color:var(--text-1)}
+.tabbar.hidden{display:none}
+/* going: check-in and ice breakers */
+.back-link{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:4px 0;color:var(--text-2);font-weight:500;font-size:14px}
+.back-link svg{width:18px;height:18px}
+.ci-box{display:grid;gap:12px;background:var(--surface-1);border-radius:16px;padding:16px;margin-top:16px}
+.ci-state{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--text-2)}
+.ci-state svg{flex:none;width:20px;height:20px}
+.ci-state b{color:var(--text-1);font-weight:600}
+.ci-state.ok svg{color:var(--ok)}
+.ci-state.warn svg{color:var(--warn)}
+.ci-msg{font-size:14px;line-height:20px;padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--text-1)}
+.ci-msg.warn,.ci-msg.far{background:rgba(232,163,61,.12);box-shadow:inset 0 0 0 1px var(--warn)}
+.ci-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.who-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.who-list li{display:flex;justify-content:space-between;gap:12px;font-size:14px;line-height:20px;padding:10px 14px;border-radius:12px;background:var(--surface-1)}
+.who-list li span:last-child{color:var(--text-3);font-variant-numeric:tabular-nums}
+.who-list li.in span:last-child{color:var(--ok)}
+.ice-card{border-radius:20px;padding:24px 20px;min-height:168px;display:grid;align-content:center;gap:10px;background:var(--c);color:var(--fg)}
+.ice-q{font-family:var(--f-display);font-size:24px;line-height:30px;font-weight:500}
+.ice-src{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
+.ice-lock{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--text-2);background:var(--surface-1);border-radius:16px;padding:16px}
+.ice-lock svg{flex:none;width:20px;height:20px;color:var(--text-3)}
+.geo-on{display:flex;gap:8px;align-items:center;font-size:14px;line-height:20px;color:var(--text-1)}
+.geo-on svg{flex:none;width:18px;height:18px;color:var(--ok)}
+.geo-on span{flex:1;min-width:0}
+.geo-res{display:grid;gap:8px}
+.geo-res .mini h3{font-family:var(--f-ui);font-size:14px;line-height:20px;font-weight:500}
+
+/* ---------- forms ---------- */
+.field{display:grid;gap:8px}
+.field label,.field .lab{font-size:14px;line-height:20px;font-weight:500;color:var(--text-2)}
+.input,.select,.textarea{width:100%;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;line-height:24px}
+.input::placeholder,.textarea::placeholder{color:var(--text-3)}
+.select option{background:var(--bg)}
+.textarea{min-height:96px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form{display:grid;gap:20px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--surface-1);border-radius:12px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{padding:8px;border-radius:8px;text-align:center;font-weight:500;font-size:14px;line-height:20px;color:var(--text-2);cursor:pointer;display:grid}
+.seg label small{font-weight:400;font-size:12px;line-height:16px;color:var(--text-3)}
+.seg input:checked + label{background:var(--surface-3);color:var(--text-1)}
+.seg input:focus-visible + label{outline:2px solid var(--accent);outline-offset:-2px}
+.slider{display:grid;grid-template-columns:72px 1fr 72px;gap:8px;align-items:center;font-size:12px;line-height:16px;color:var(--text-3)}
+.slider span:last-child{text-align:right}
+input[type=range]{width:100%;accent-color:var(--text-1)}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:24px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--text-1);margin:2px 0 0;flex:none}
+.check small{display:block;color:var(--text-3);font-size:12px;line-height:16px}
+.seatcount{font-weight:600;color:var(--text-1);font-variant-numeric:tabular-nums}
+.form-error{font-size:14px;line-height:20px;padding:12px;border-radius:8px;background:rgba(232,163,61,.14);border:1px solid var(--warn);color:var(--text-1)}
+.input[aria-invalid="true"],.select[aria-invalid="true"],.textarea[aria-invalid="true"]{border-color:var(--warn);background:rgba(232,163,61,.08)}
+.field .err{font-size:12px;line-height:16px;color:var(--warn)}
+.req{font-weight:400;color:var(--text-3)}
+.reserve{width:100%;max-width:340px;background:var(--bg);border:1px solid var(--text-3);border-radius:16px;padding:12px 20px 20px;display:grid;gap:12px;text-align:center}
+.reserve .r-x{justify-self:end;margin-right:-8px}
+.reserve h3{font-family:var(--f-display);font-weight:500;font-size:22px;line-height:28px}
+.reserve .r-what{font-size:14px;line-height:20px;color:var(--text-2)}
+.reserve .r-lines{display:grid;gap:4px;text-align:left;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.reserve .fine{font-size:12px;line-height:16px;color:var(--text-3)}
+.reserve .form-error{text-align:left}
+.signin .si-note{font-size:12px;line-height:16px;color:var(--text-3);text-align:center}
+.mship .plan-opt{background:var(--surface-1);border-radius:16px;padding:20px;display:grid;gap:12px;border:1px solid transparent}
+.mship .plan-opt.hl{border-color:var(--accent)}
+.mship .po-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mship .po-head h2{font-family:var(--f-display);font-weight:500;font-size:22px;line-height:28px}
+.mship .po-price{font-size:20px;line-height:28px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mship .po-price small{font-size:14px;font-weight:500;color:var(--text-2)}
+.mship .po-list{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:20px;color:var(--text-2)}
+.mship .fine{font-size:12px;line-height:16px;color:var(--text-3)}
+.link.danger{color:var(--warn)}
+.testnote{font-size:12px;line-height:16px;padding:8px 12px;border-radius:8px;background:rgba(232,163,61,.14);border:1px solid var(--warn);color:var(--text-1);text-align:left}
+.payrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:20px}
+.payrow:last-child{border-bottom:0}
+.payrow .sub{grid-column:1 / -1;color:var(--text-3);font-size:12px;line-height:16px;overflow-wrap:anywhere}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--surface-1);border-radius:12px;margin-bottom:16px}
+.t3{border:0;background:none;border-radius:8px;padding:8px;font-size:14px;line-height:20px;font-weight:500;color:var(--text-2)}
+.t3[aria-pressed="true"]{background:var(--surface-3);color:var(--text-1)}
+.aplan{font-size:14px;line-height:20px;color:var(--text-1)}
+.actsum{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;background:var(--surface-1);border-radius:12px;padding:16px 16px 16px 20px}
+.actsum h3{font-family:var(--f-display);font-weight:500;font-size:20px;line-height:24px;margin:4px 0}
+.parts{display:grid;gap:8px}
+.part{display:grid;grid-template-columns:20px 1fr 40px;gap:8px;align-items:start;background:var(--surface-1);border-radius:12px;padding:12px}
+.part .pn{font-weight:600;color:var(--text-3);padding-top:12px;font-variant-numeric:tabular-nums}
+.part .pf{display:grid;gap:8px}
+.part .prow{display:grid;grid-template-columns:1fr 96px;gap:8px}
+.part .input,.part .select{background:var(--surface-2);border-color:transparent}
+.addparts{display:flex;flex-wrap:wrap;gap:8px}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{display:grid;grid-template-columns:72px 1fr;gap:12px}
+.timeline .pt{font-size:14px;line-height:24px;color:var(--text-2);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.timeline li > div{border-left:2px solid var(--line);padding:0 0 16px 12px}
+.timeline li.end > div{border-left-color:transparent;padding-bottom:0}
+.timeline b{display:block;font-weight:600;font-size:16px;line-height:24px}
+.timeline span.w{display:block;font-size:14px;line-height:20px;color:var(--text-2)}
+.bul{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:20px;color:var(--text-2)}
+.starters{background:var(--surface-1);border-radius:12px;padding:16px;margin-bottom:12px}
+.starters ol{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:20px;color:var(--text-2)}
+.codebox{display:grid;gap:8px;background:var(--surface-1);border-radius:12px;padding:16px}
+.codebox .row{display:grid;grid-template-columns:1fr auto;gap:8px}
+.codebox .input{text-transform:uppercase;letter-spacing:.04em;font-weight:500;background:var(--surface-2);border-color:transparent}
+
+/* ---------- plans + pods ---------- */
+.mini{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:var(--surface-1);border-radius:12px;padding:12px 16px 12px 20px;color:var(--text-1);transition:background-color .2s var(--ease)}
+.mini h3{font-family:var(--f-display);font-weight:500;font-size:20px;line-height:24px}
+.mini p{font-size:14px;line-height:20px;color:var(--text-2);margin-top:4px;font-variant-numeric:tabular-nums}
+.mini .side{text-align:right;font-size:12px;line-height:16px;color:var(--text-3);display:grid;gap:4px;justify-items:end;max-width:128px}
+.mini .side b{font-size:16px;line-height:20px;font-weight:600;color:var(--text-1);font-variant-numeric:tabular-nums}
+.mini .side .last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:128px}
+.stack{display:grid;gap:8px}
+.pod-head{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.pod-head h1{font-family:var(--f-display);font-size:24px;line-height:28px;font-weight:500}
+.pod-head p{font-size:14px;line-height:20px;color:var(--text-2)}
+.members{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.mchip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;background:var(--surface-1);font-size:14px;line-height:20px;font-weight:500}
+.mchip i{width:24px;height:24px;border-radius:50%;background:var(--c);color:var(--fg);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600}
+.msgs{display:grid;gap:8px;min-height:180px;align-content:end;padding:12px;border-radius:12px;background:var(--surface-1);margin-bottom:12px}
+.msg{max-width:80%;padding:8px 12px;border-radius:12px;background:var(--surface-2);font-size:14px;line-height:20px}
+.msg .who{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--text-3)}
+.msg.mine{justify-self:end;background:var(--surface-3)}
+.msgs .none{color:var(--text-3);font-size:14px;line-height:20px;text-align:center;align-self:center}
+.composer{display:grid;grid-template-columns:1fr auto;gap:8px}
+
+/* ---------- you ---------- */
+.flavcard{border-radius:16px;padding:24px 20px;background:var(--c);color:var(--fg)}
+.flavcard .lbl{font-size:14px;line-height:20px;opacity:.8}
+.flavcard .name{font-family:var(--f-display);font-size:40px;line-height:48px;font-weight:500;margin-top:4px}
+.flavcard .role{font-size:16px;line-height:24px;font-weight:600}
+.flavcard p{margin-top:12px;font-size:14px;line-height:20px;max-width:34ch}
+.traits{display:grid;gap:16px}
+.trait{display:grid;gap:8px}
+.trait .ends{display:flex;justify-content:space-between;font-size:12px;line-height:16px;color:var(--text-3)}
+.trait .track{height:4px;border-radius:2px;background:var(--surface-2);position:relative}
+.trait .dot{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--text-1);border:4px solid var(--bg)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;line-height:20px;color:var(--text-2)}
+.facts b{color:var(--text-1);font-weight:600;font-variant-numeric:tabular-nums}
+.settings{display:grid;gap:16px;background:var(--surface-1);border-radius:12px;padding:16px}
+.settings .input,.settings .select{background:var(--surface-2);border-color:transparent}
+
+/* ---------- onboarding ---------- */
+.ob{min-height:100%;display:flex;flex-direction:column;gap:20px;padding-top:8px}
+.ob.welcome{padding-top:40px}
+.ob .wordmark{font-family:var(--f-brand);font-size:80px;line-height:1;color:var(--text-1);margin-top:24px}
+.ob .tagline{font-family:var(--f-display);font-size:28px;line-height:36px;font-weight:500}
+.ob .fine{font-size:16px;line-height:24px;color:var(--text-2);max-width:32ch}
+.ob .grow{flex:1}
+.ob .progress{display:flex;gap:4px}
+.ob .progress i{flex:1;height:4px;border-radius:2px;background:var(--surface-2)}
+.ob .progress i.on{background:var(--text-1)}
+.ob .q{font-family:var(--f-display);font-weight:500;font-size:28px;line-height:36px}
+.ob .qn{font-size:14px;line-height:20px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;border:1px solid var(--line);background:var(--surface-1);border-radius:12px;padding:16px;font-size:16px;line-height:24px;font-weight:500;transition:background-color .2s var(--ease)}
+.opt:hover{background:var(--surface-2)}
+.opt[aria-pressed="true"]{background:var(--text-1);color:var(--bg);border-color:var(--text-1)}
+.reveal{margin:-20px -16px -32px;padding:40px 24px 32px;min-height:calc(100% + 52px);background:var(--c);color:var(--fg);display:flex;flex-direction:column;gap:12px}
+.reveal .lbl{font-size:14px;line-height:20px;opacity:.8}
+.reveal .name{font-family:var(--f-display);font-size:48px;line-height:56px;font-weight:500}
+.reveal .role{font-size:20px;line-height:28px;font-weight:600}
+.reveal p{font-size:16px;line-height:24px;max-width:34ch}
+.reveal .link{color:inherit;align-self:center}
+.loading{height:100%;display:grid;place-items:center;text-align:center;color:var(--text-2)}
+.loading .brand{font-size:48px;line-height:56px}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="intro" aria-label="About Flames">
+    <div>
+      <p class="wordmark" aria-hidden="true">Flames</p>
+      <p class="tag">Strangers at eight. Regulars by Friday.</p>
+    </div>
+    <ol class="steps">
+      <li><b>1</b><div><strong>Find your flavour</strong><span>Five questions instead of a profile. First names only, no swiping.</span></div></li>
+      <li><b>2</b><div><strong>Pull up a chair</strong><span>Tables of 4 to 12, matched on how you like to talk as well as what you like to do.</span></div></li>
+      <li><b>3</b><div><strong>Keep the pod</strong><span>Each table gets a group chat and a button to plan the next one together.</span></div></li>
+    </ol>
+    <p class="foot">Sample tables are set in Bengaluru, Mumbai and Delhi NCR. Host your own from the Host tab, public or invite-only.</p>
+  </aside>
+
+  <div class="phone">
+    <div class="screen" id="screen">
+      <main id="view" tabindex="-1"></main>
+      <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+      <section id="sheet" aria-modal="true" role="dialog" aria-label="Table details"></section>
+      <div id="modal" role="dialog" aria-modal="true"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* =========================================================
+   Content
+   ========================================================= */
+const FLAVOURS = {
+  paprika:{name:'Hot Paprika', role:'The Spark', c:'#C8341F', fg:'#FCE6D8', p:{e:.9,d:.4,s:.2},
+    blurb:'You get the table talking. Loud laughs, quick plans, first to suggest the next place.'},
+  smoked:{name:'Smoked Paprika', role:'The Deep Talker', c:'#A2454A', fg:'#F6D9C7', p:{e:.3,d:.9,s:.5},
+    blurb:'You skip small talk. One good question and a long dinner is your idea of a great night.'},
+  honey:{name:'Honeycomb', role:'The Warm Host', c:'#E8A33D', fg:'#3A1208', p:{e:.8,d:.5,s:.8},
+    blurb:'You notice who is quiet and pull them in. Plans happen because you made them happen.'},
+  caramel:{name:'Caramel', role:'The Maker', c:'#B86A2C', fg:'#FCEBD7', p:{e:.5,d:.4,s:.9},
+    blurb:'You like your hands busy. A workshop or a shared recipe beats a crowded bar every time.'},
+  citrus:{name:'Citrus Gold', role:'The Explorer', c:'#E9C46A', fg:'#3A1A08', p:{e:.7,d:.2,s:.25},
+    blurb:'New street, new food, new people. You are in before the plan is even finished.'},
+  biscuit:{name:'Biscuit', role:'The Listener', c:'#D9B98B', fg:'#3A1A10', p:{e:.3,d:.7,s:.8},
+    blurb:'You remember everyone’s story. People leave your table feeling properly heard.'},
+  crumpet:{name:'Crumpet', role:'The Cosy One', c:'#F3E3CC', fg:'#4A1418', p:{e:.2,d:.3,s:.4},
+    blurb:'Chai, easy chat, nowhere to be. You make any table feel like someone’s living room.'},
+};
+const KINDS = {
+  chai:'Chai meetup', brunch:'Brunch', supper:'Supper club', workshop:'Workshop',
+  games:'Games night', walk:'Walk', music:'Listening night', culture:'Show or open mic', sport:'Sport & play'
+};
+const SUGGEST_KINDS = [['idea','An idea for something new'],['bug','Something isn’t working'],['design','How it looks or reads'],['other','Something else']];
+const CITIES = ['Bengaluru','Mumbai','Delhi NCR','Pune','Hyderabad'];
+const FILTERS = [['all','All'],['chai','Chai'],['brunch','Brunch'],['supper','Supper clubs'],['workshop','Workshops'],
+  ['games','Games'],['walk','Walks'],['sport','Sport'],['music','Music'],['culture','Open mic'],['free','Free'],['women','Women only']];
+
+const QUIZ = [
+  {q:'It’s Friday, 8 pm. Where are you?', o:[
+    {t:'Hosting games night at mine', v:{e:.7,s:.85}},
+    {t:'Front row at a gig', v:{e:1,s:.15}},
+    {t:'On a long walk with one friend', v:{e:.15,d:.9}},
+    {t:'Trying the new place everyone’s talking about', v:{e:.65,d:.35,s:.3}}]},
+  {q:'The best conversations are about…', o:[
+    {t:'Big ideas and what-ifs', v:{d:1}},
+    {t:'Food, films and a little gossip', v:{d:.2,e:.7}},
+    {t:'Work, plans and ambitions', v:{d:.6,s:.85}},
+    {t:'Travel stories', v:{d:.45,e:.6,s:.2}}]},
+  {q:'At a table of six, you’re the one who…', o:[
+    {t:'Starts the conversation', v:{e:.9}},
+    {t:'Asks the follow-up question', v:{d:.9,e:.35}},
+    {t:'Makes everyone laugh', v:{e:.85,d:.25}},
+    {t:'Keeps the plan on track', v:{s:1,e:.55}}]},
+  {q:'Your order?', o:[
+    {t:'Cutting chai', v:{e:.45,s:.3}},
+    {t:'Filter coffee, strong', v:{s:.8,d:.6}},
+    {t:'Whatever cocktail is on special', v:{e:.9,s:.2}},
+    {t:'Fresh lime soda, sweet and salt', v:{e:.4,d:.4,s:.6}}]},
+  {q:'How big should the table be?', o:[
+    {t:'Four. Room to really talk.', v:{e:.2,d:.85}},
+    {t:'Six feels right', v:{e:.5,d:.55}},
+    {t:'Eight or more. The more the merrier.', v:{e:.9,d:.3}}]},
+];
+
+
+/* Activity library: ready-made plans hosts can start from, like 222's "dinner and a comedy club" invites.
+   Each plan has one to four parts; times on a table are worked out from its start time.
+   Add your own library entries in the Firestore "activities" collection (see README). */
+const ACTIVITIES = [
+  {id:'chai-questions', name:'Cutting chai & three questions', time:'17:30', kind:'chai', seats:6, vibe:{e:.35,d:.8,s:.5},
+    tagline:'Chai at one long table, with three good questions to get past small talk.',
+    parts:[{what:'Chai and question cards', mins:75, where:'Tea stall or café with a big table'}],
+    included:['Two rounds of chai','A deck of question cards'], bring:[],
+    prompts:['What did you want to be at age ten?','What have you changed your mind about this year?','Which corner of this city feels most like you?']},
+  {id:'crossword-coffee', name:'Filter coffee & the crossword', time:'08:30', kind:'chai', seats:6, vibe:{e:.35,d:.45,s:.75},
+    tagline:'Solve the morning crossword in pairs, then swap partners over a second coffee.',
+    parts:[{what:'Crossword in pairs', mins:45, where:'Café'},{what:'Second coffee', mins:30, where:'Same café'}],
+    included:['Printed crosswords and pencils'], bring:[],
+    prompts:['Favourite word you learned recently?','What puzzle, game or quiz are you secretly great at?']},
+  {id:'pickleball-lunch', name:'Pickleball & lunch', time:'10:30', kind:'sport', seats:8, vibe:{e:.85,d:.3,s:.55},
+    tagline:'An easy hour of mixed doubles for every level, then lunch together.',
+    parts:[{what:'Pickleball, mixed doubles', mins:60, where:'Public courts'},{what:'Lunch', mins:60, where:'Café near the courts'}],
+    included:['Paddles and balls'], bring:['Sports shoes','Water bottle'],
+    prompts:['Best and worst sport you have ever tried?','What is your go-to meal after a game?']},
+  {id:'badminton-chai', name:'Badminton & chai', time:'07:00', kind:'sport', seats:8, vibe:{e:.8,d:.3,s:.6},
+    tagline:'Rotating doubles on an indoor court, then chai at the stall outside.',
+    parts:[{what:'Badminton doubles', mins:60, where:'Indoor court'},{what:'Chai', mins:30, where:'Stall outside the court'}],
+    included:['Court booking','Shuttles'], bring:['Non-marking shoes','Your racquet if you have one'],
+    prompts:['Who taught you to play?','What does a perfect Saturday look like for you?']},
+  {id:'yoga-smoothies', name:'Park yoga & smoothies', time:'07:00', kind:'sport', seats:10, vibe:{e:.3,d:.4,s:.7},
+    tagline:'A gentle beginner class on the grass, then smoothies and slow conversation.',
+    parts:[{what:'Beginner yoga', mins:60, where:'Park lawn'},{what:'Smoothies', mins:30, where:'Juice bar nearby'}],
+    included:['A teacher'], bring:['Yoga mat or towel','Water'],
+    prompts:['What helps you switch off?','What habit are you trying to build this year?']},
+  {id:'sunrise-walk-idli', name:'Sunrise walk & idli', time:'06:30', kind:'walk', seats:6, vibe:{e:.25,d:.55,s:.5},
+    tagline:'An easy-paced walk while the city wakes up, then idli and filter coffee.',
+    parts:[{what:'Slow walk', mins:60, where:'Park gate'},{what:'Idli and filter coffee', mins:30, where:'Darshini nearby'}],
+    included:[], bring:['Comfortable shoes'],
+    prompts:['What is your perfect Sunday?','Which street in this city would you show a visitor first?']},
+  {id:'heritage-food-walk', name:'Heritage food walk', time:'09:00', kind:'walk', seats:8, vibe:{e:.7,d:.4,s:.6},
+    tagline:'Snack your way through the old market streets with a local who knows every stall.',
+    parts:[{what:'Walk and snack through the old streets', mins:120, where:'Old city market'}],
+    included:['A local guide'], bring:['Cash for snacks','Comfortable shoes'],
+    prompts:['What food reminds you of home?','Sweet or savoury, and why?']},
+  {id:'museum-coffee', name:'Museum walk & coffee', time:'11:00', kind:'walk', seats:6, vibe:{e:.35,d:.75,s:.6},
+    tagline:'Wander a gallery at your own pace, then compare first impressions over coffee.',
+    parts:[{what:'Gallery walk', mins:60, where:'Museum or gallery'},{what:'Coffee and first impressions', mins:45, where:'Café nearby'}],
+    included:[], bring:['Money for the entry ticket'],
+    prompts:['Which piece would you take home?','What did you see that nobody else seemed to notice?']},
+  {id:'pottery-dinner', name:'Pottery class & dinner', time:'17:00', kind:'workshop', seats:8, vibe:{e:.5,d:.5,s:.8},
+    tagline:'Get muddy on the wheel with a teacher, then wash up and eat together.',
+    parts:[{what:'Wheel-throwing class', mins:90, where:'Pottery studio'},{what:'Dinner', mins:75, where:'Restaurant nearby'}],
+    included:['Clay, wheel time and firing'], bring:['Clothes you don’t mind getting muddy'],
+    prompts:['What did you make as a child that you were proud of?','What would you make if you had a free month?']},
+  {id:'block-print', name:'Block printing', time:'15:00', kind:'workshop', seats:8, vibe:{e:.45,d:.4,s:.9},
+    tagline:'Print your own tote with hand-carved blocks. Easy for first-timers.',
+    parts:[{what:'Print a tote with hand-carved blocks', mins:120, where:'Craft studio'}],
+    included:['Tote bag, blocks and dyes'], bring:[],
+    prompts:['Which craft would you learn if you had the time?','Who in your family is the maker?']},
+  {id:'cook-together', name:'Cook-together dinner', time:'18:30', kind:'supper', seats:6, vibe:{e:.6,d:.6,s:.75},
+    tagline:'Cook three dishes as a team, then sit down and eat what you made.',
+    parts:[{what:'Cook a three-dish meal together', mins:90, where:'Host’s kitchen or a cooking studio'},{what:'Eat what you made', mins:60, where:'Same table'}],
+    included:['Ingredients and recipes'], bring:['An apron if you have one'],
+    prompts:['What is the one dish you can cook well?','Whose cooking do you miss most?']},
+  {id:'family-supper', name:'Family-style supper', time:'20:00', kind:'supper', seats:6, vibe:{e:.55,d:.75,s:.7},
+    tagline:'Shared plates down the middle of one long table, matched by flavour.',
+    parts:[{what:'Shared starters', mins:30, where:'Restaurant with a private table'},{what:'Long dinner', mins:90, where:'Same table'}],
+    included:['A set menu'], bring:[],
+    prompts:['What is the best meal you have ever had, and who was there?','What are you looking forward to this month?','What is something people often get wrong about you?']},
+  {id:'dinner-comedy', name:'Dinner & a comedy show', time:'19:00', kind:'culture', seats:6, vibe:{e:.8,d:.35,s:.6},
+    tagline:'An early dinner to break the ice, then a stand-up show together.',
+    parts:[{what:'Dinner', mins:75, where:'Restaurant near the venue'},{what:'Stand-up comedy show', mins:75, where:'Comedy club'}],
+    included:['Show tickets'], bring:[],
+    prompts:['Who is the funniest person you know?','What is your most embarrassing travel story?']},
+  {id:'open-mic-pakoras', name:'Open mic & pakoras', time:'18:30', kind:'culture', seats:8, vibe:{e:.45,d:.85,s:.5},
+    tagline:'Read something you wrote or something you love. Pakoras keep coming either way.',
+    parts:[{what:'Open mic: read, play or listen', mins:90, where:'Café with a small stage'},{what:'Pakoras and chai', mins:30, where:'Same café'}],
+    included:[], bring:['A poem, song or story, if you want to share'],
+    prompts:['Which line of poetry or lyric has stayed with you?','What did you write as a teenager?']},
+  {id:'album-night', name:'Album listening night', time:'20:00', kind:'music', seats:10, vibe:{e:.4,d:.7,s:.6},
+    tagline:'One album, start to finish, phones in a basket. Then talk about it.',
+    parts:[{what:'Listen to one album, phones away', mins:50, where:'Record store or quiet room'},{what:'Talk about it', mins:40, where:'Same room'}],
+    included:[], bring:['A record to suggest for next time'],
+    prompts:['What album got you through a hard year?','Which song would play in the film of your life?']},
+  {id:'board-games', name:'Board games & bun maska', time:'19:30', kind:'games', seats:8, vibe:{e:.9,d:.25,s:.4},
+    tagline:'Codenames, Dixit and bun maska by the plateful. Loud in the best way.',
+    parts:[{what:'Board games', mins:120, where:'Café with a games shelf'}],
+    included:['Games'], bring:[],
+    prompts:['Are you a rule-reader or a rule-breaker?','Which game did your family fight over?']},
+  {id:'quiz-night', name:'Quiz night team', time:'19:30', kind:'games', seats:6, vibe:{e:.75,d:.35,s:.55},
+    tagline:'Six strangers form one quiz team. Winning is optional, snacks are not.',
+    parts:[{what:'Team quiz', mins:90, where:'Pub or café quiz night'},{what:'Food and a debrief', mins:30, where:'Same place'}],
+    included:['Quiz entry'], bring:[],
+    prompts:['What topic could you win a quiz on?','Most useless fact you know?']},
+  {id:'book-swap-brunch', name:'Book swap & brunch', time:'11:00', kind:'brunch', seats:8, vibe:{e:.45,d:.7,s:.55},
+    tagline:'Bring a book you loved, leave with one someone else loved.',
+    parts:[{what:'Swap books', mins:45, where:'Café'},{what:'Brunch', mins:60, where:'Same café'}],
+    included:[], bring:['One book you loved, to give away'],
+    prompts:['Which book changed how you see something?','What are you reading right now?']},
+];
+const QUICK_PARTS = [
+  ['chai', 'Chai', {what:'Chai', mins:30, where:'Stall or café nearby'}],
+  ['dinner', 'Dinner', {what:'Dinner', mins:75, where:'Restaurant nearby'}],
+  ['drinks', 'Drinks', {what:'Drinks', mins:60, where:'Bar or café nearby'}],
+  ['dessert', 'Dessert', {what:'Dessert', mins:30, where:'Dessert place nearby'}],
+  ['walk', 'A short walk', {what:'Short walk', mins:30, where:'Around the neighbourhood'}],
+  ['custom', 'Something else', {what:'', mins:60, where:''}],
+];
+const MINS_OPTS = [15, 30, 45, 60, 75, 90, 120, 150, 180];
+
+/* =========================================================
+   State
+   ========================================================= */
+const S = {
+  mode:'loading',        // loading | live | preview
+  store:null, uid:null, note:'', previewReason:'',
+  curated:[], cityTables:{}, extraTables:{}, seats:{}, members:{}, rsvp:{events:{}}, msgs:{}, lastMsg:{},
+  meLoaded:false, cityWatched:undefined, libActs:[], myActs:[], pickTab:'library', pickCat:'all',
+  tab:'discover', filter:'all', openEvent:null, openPod:null,
+  ob:{step:0, name:'', city:'Bengaluru', answers:[]},
+  draft:null, unlocked:new Set(), pendingHash:null, viewDirty:false, lastKey:'',
+  pricing:null, sub:null, payments:{}, payPrep:null, showPlans:false, subRefreshed:false,
+  goingOpen:null, checkins:{}, ci:{}, ciBusy:null, ice:{}, geoCache:{}, geoFind:null,
+  // goingOpen: the table open in the Going tab. checkins: who has checked in, per table. ci: my last check-in message per table.
+  // pricing: config/pricing (payments on, membership plan; written by the payment server). sub: my membership. payments: my receipts.
+};
+
+/* =========================================================
+   Helpers
+   ========================================================= */
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const startOfToday = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+function evDate(ev){
+  const [y,m,d] = String(ev.date||'').split('-').map(Number);
+  const [hh,mm] = String(ev.time||'00:00').split(':').map(Number);
+  return new Date(y||2000,(m||1)-1,d||1,hh||0,mm||0);
+}
+function fmtDay(dt){ return `${DOW[dt.getDay()]} ${dt.getDate()} ${MON[dt.getMonth()]}`; }
+function fmtClock(dt){ let h = dt.getHours(); const m = dt.getMinutes(); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return `${h}:${String(m).padStart(2,'0')} ${ap}`; }
+const fmtDate = ev => fmtDay(evDate(ev));
+const fmtTime = ev => fmtClock(evDate(ev));
+const fmtPrice = ev => Number(ev.price) > 0 ? '₹' + Number(ev.price).toLocaleString('en-IN') : 'Free';
+const isPast = ev => evDate(ev).getTime() + 3*3600e3 < Date.now();
+const flav = k => FLAVOURS[k] || FLAVOURS.biscuit;
+const cvars = k => `--c:${flav(k).c};--fg:${flav(k).fg}`;
+function rnd(n, alpha){ const a = alpha || 'abcdefghjkmnpqrstuvwxyz23456789'; const r = crypto.getRandomValues(new Uint32Array(n)); let s=''; for (const x of r) s += a[x % a.length]; return s; }
+const newCode = () => rnd(6, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789');
+function doorCode(ev){ let h = 7; const s = (S.uid||'me') + ev.id; for (let i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i)) >>> 0; return 'T' + String(h % 900 + 100); }
+const ICON = {
+  going:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M9.4 10.1l1.8 1.8 3.5-3.6"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  discover:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
+  plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  pods:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  you:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.4 7.5-5.4s6.2 1.8 7.5 5.4" stroke-linecap="round"/></svg>',
+};
+
+/* =========================================================
+   Matching
+   ========================================================= */
+function traitsFrom(answers){
+  const acc = {e:[],d:[],s:[]};
+  answers.forEach((ai, qi) => { const v = QUIZ[qi]?.o[ai]?.v || {}; for (const k of ['e','d','s']) if (k in v) acc[k].push(v[k]); });
+  const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : .5;
+  return {e:+avg(acc.e).toFixed(2), d:+avg(acc.d).toFixed(2), s:+avg(acc.s).toFixed(2)};
+}
+function flavourOf(t){
+  let best = 'biscuit', bd = 9;
+  for (const [k,f] of Object.entries(FLAVOURS)){ const d = Math.hypot(t.e-f.p.e, t.d-f.p.d, t.s-f.p.s); if (d < bd){ bd = d; best = k; } }
+  return best;
+}
+function matchPct(ev){
+  const me = myProfile(); if (!me || !me.t || !ev.vibe) return null;
+  const t = me.t, v = ev.vibe;
+  const d = Math.hypot(t.e-v.e, t.d-v.d, t.s-v.s) / Math.sqrt(3);
+  let pct = 97 - d * 62;
+  const tf = (ev.takenFlavours||[]);
+  if (tf.includes(me.flav)) pct += 2;
+  return Math.max(40, Math.min(98, Math.round(pct)));
+}
+const DIMS = {e:['a calm pace','lively energy'], d:['light, easy chat','deep conversations'], s:['going with the flow','a well-planned evening']};
+function reasons(ev){
+  const me = myProfile(); if (!me || !me.t || !ev.vibe) return [];
+  const out = [];
+  for (const k of ['d','e','s']){
+    const diff = Math.abs(me.t[k] - ev.vibe[k]);
+    const side = ev.vibe[k] > .5 ? 1 : 0;
+    if (diff < .22) out.push({ok:true, t:`You both like ${DIMS[k][side]}.`});
+    else if (diff > .4) out.push({ok:false, t:`This table leans toward ${DIMS[k][side]}, more than you usually do.`});
+  }
+  const tf = ev.takenFlavours||[];
+  if (tf.includes(me.flav)) out.push({ok:true, t:`Another ${flav(me.flav).name} is already seated.`});
+  if (!out.length) out.push({ok:true, t:'A balanced table: a little of everything you like.'});
+  return out.slice(0,3);
+}
+
+/* =========================================================
+   Derived data
+   ========================================================= */
+let memoRev = -1, memoEvents = [];
+let rev = 0;
+function allEvents(){
+  if (memoRev === rev) return memoEvents;
+  const byId = new Map();
+  for (const ev of S.curated) if (ev && ev.title) byId.set(ev.id, {...ev, src:'curated'});
+  for (const src of [S.cityTables, S.extraTables])
+    for (const [id, ev] of Object.entries(src)) if (ev && ev.title) byId.set(id, {...ev, id, src:'member'});
+  memoEvents = [...byId.values()]; memoRev = rev; return memoEvents;
+}
+const findEvent = id => allEvents().find(e => e.id === id);
+const findByCode = c => allEvents().find(e => String(e.code||'').toUpperCase() === String(c||'').toUpperCase());
+function myProfile(){ return (S.uid && S.members[S.uid]) || null; }
+const norm = d => ({uids:[...((d && d.uids) || [])], left:[...((d && d.left) || [])], wait:[...((d && d.wait) || [])]});
+const seatDoc = id => S.seats[id] || norm(null);
+function goingUids(ev){
+  const out = [...seatDoc(ev.id).uids];
+  if (S.uid && out.includes(S.uid)) { out.splice(out.indexOf(S.uid), 1); out.unshift(S.uid); }
+  return out;
+}
+const seatsTaken = ev => (Number(ev.taken)||0) + seatDoc(ev.id).uids.length;
+const seatsLeft = ev => Math.max(0, Number(ev.seats) - seatsTaken(ev));
+const myStatus = ev => (S.rsvp.events && S.rsvp.events[ev.id] && S.rsvp.events[ev.id].s) || null;
+const isHost = ev => ev.src === 'member' && ev.hostUid === S.uid;
+const memberName = uid => (S.members[uid] && S.members[uid].name) || 'Someone';
+function hostLabel(ev){ return ev.src === 'curated' ? (ev.host || 'Flames Curators') : (isHost(ev) ? 'You' : memberName(ev.hostUid)); }
+const canPost = ev => !ev.cancelled && (myStatus(ev) === 'going' || isHost(ev));
+const hasLeft = ev => myStatus(ev) === 'left' && !isHost(ev);
+function myTables(){
+  return allEvents().filter(ev => myStatus(ev) === 'going' || isHost(ev)).sort((a,b) => evDate(a) - evDate(b));
+}
+const podMessages = id => S.msgs[id] || [];
+/* ---------- Payments: membership, or each table's own price ----------
+   A table's price (set by its host) is what guests pay when they book. Members (a monthly Razorpay subscription)
+   book every table free. Free tables cost nothing. Hosts never pay for their own table.
+   If the payment server isn't set up, there's no config/pricing and prices are paid at the table instead.
+   The payment server (/api/pay) does every money step; the app never marks itself as paid. */
+const fmtINR = n => '\u20b9' + Number(n || 0).toLocaleString('en-IN');
+const isMember = () => !!(S.sub && Number(S.sub.activeUntil) > Date.now());
+const hasPlan = () => !!(S.pricing && S.pricing.plan && S.pricing.plan.amount);
+const payOf = ev => S.payments[ev.id] || null;
+const paidFor = ev => (payOf(ev) || {}).status === 'paid';
+function feeOf(ev){
+  const f = S.pricing ? Math.round(Number(ev.price) || 0) : 0;
+  if (!(f >= 1) || isHost(ev) || isMember() || paidFor(ev)) return 0;
+  return f;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmtLong = ms => new Date(ms).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
+// Lets the payment server refresh config/pricing (fee and plan) after you change its settings.
+function pingPayments(){ if (S.mode === 'live') fetch('/api/pay', {cache:'no-store'}).catch(() => {}); }
+async function payApi(body){
+  let token = '';
+  try { token = S.store && S.store.idToken ? await S.store.idToken() : ''; } catch(e) {}
+  try {
+    const r = await fetch('/api/pay', {method:'POST', headers:{'content-type':'application/json', ...(token ? {authorization:'Bearer ' + token} : {})}, body:JSON.stringify(body)});
+    try { return await r.json(); } catch(e) { return {error:'server'}; }
+  } catch(e) { return {error:'network'}; }
+}
+const payErr = r => r.error === 'network' ? 'Can\u2019t reach Flames. Check your connection and try again.' : (r.message || 'Payments are having trouble. Try again in a minute.');
+let checkoutP = null;
+function loadCheckout(){
+  if (window.Razorpay) return Promise.resolve();
+  return checkoutP || (checkoutP = new Promise((res, rej) => {
+    const el = document.createElement('script'); el.src = 'https://checkout.razorpay.com/v1/checkout.js'; el.async = true;
+    el.onload = () => window.Razorpay ? res() : rej(new Error('no Razorpay'));
+    el.onerror = () => { checkoutP = null; el.remove(); rej(new Error('load')); };
+    document.head.appendChild(el);
+  }));
+}
+// Opens the reserve card and gets the order and the payment window ready, so Book opens instantly.
+function openReserve(ev){
+  openModal(reserveModal(ev));
+  S.payPrep = {id:ev.id, order:payApi({action:'order', tableId:ev.id, uid:S.uid})};
+  loadCheckout().catch(() => {});
+}
+async function payForSeat(ev, b){
+  const fee = feeOf(ev);
+  const err = $('#rz-err');
+  const showErr = t => { if (err) { err.textContent = t; err.hidden = false; } };
+  const reset = () => { if (b.isConnected) { b.disabled = false; b.textContent = `Book \u00b7 ${fmtINR(fee)}`; } };
+  b.disabled = true; b.textContent = 'Opening payment\u2026'; if (err) err.hidden = true;
+  const prep = S.payPrep && S.payPrep.id === ev.id ? S.payPrep : {order:payApi({action:'order', tableId:ev.id, uid:S.uid})};
+  S.payPrep = null;
+  const order = await prep.order;
+  if (order.already) { closeModal(); render(true); openModal(ticketModal(findEvent(ev.id) || ev)); return; }
+  if (order.member) {   // the server already knows you're a member: take the seat directly
+    closeModal(); const r = await joinTable(ev, false); render(true);
+    if (r === 'ok') openModal(ticketModal(findEvent(ev.id) || ev)); else if (r === 'full') toast('Someone just took the last seat. You can join the waitlist instead.');
+    return;
+  }
+  if (order.error) {
+    reset();
+    if (order.error === 'full') { closeModal(); render(true); toast(order.message); return; }
+    showErr(payErr(order));
+    return;
+  }
+  try { await loadCheckout(); } catch(e) { reset(); showErr('The payment window didn\u2019t load. Check your connection and try again.'); return; }
+  const me = myProfile() || {};
+  let lastError = '';
+  const rz = new window.Razorpay({
+    key:order.keyId, amount:order.amount, currency:order.currency, order_id:order.orderId,
+    name:'Flames', description:order.title || ev.title,
+    prefill:{name:me.name || ''}, notes:{tableId:ev.id, uid:S.uid},
+    theme:{color:'#F05A28'},
+    modal:{confirm_close:true, ondismiss:() => { reset(); if (!lastError) toast('Payment cancelled. Your seat isn\u2019t saved yet.'); else showErr(lastError + ' Your seat isn\u2019t saved yet.'); }},
+    handler:resp => confirmPayment(ev, resp),
+  });
+  rz.on('payment.failed', r => { lastError = (r && r.error && r.error.description) || 'The payment didn\u2019t go through.'; });
+  rz.open();
+}
+// After Razorpay says "paid", the server checks the signature and saves the seat.
+async function confirmPayment(ev, resp){
+  openModal(`<div class="reserve" role="status"><h3>Confirming your seat\u2026</h3><p class="r-what">This takes a few seconds. Keep this screen open.</p></div>`);
+  let r = {};
+  for (let i = 0; i < 4; i++) {
+    r = await payApi({action:'verify', orderId:resp.razorpay_order_id, paymentId:resp.razorpay_payment_id, signature:resp.razorpay_signature});
+    if (r.status || (r.error && r.error !== 'server' && r.error !== 'network') || i === 3) break;
+    await sleep(1000 * (i + 1));
+  }
+  const id = ev.id, me = S.uid;
+  if (r.status === 'paid') {
+    S.payments[id] = {...(S.payments[id] || {}), tableId:id, status:'paid', amount:r.amount || feeOf(ev), paymentId:resp.razorpay_payment_id, at:Date.now()};
+    const s = seatDoc(id);
+    S.seats[id] = {uids:s.uids.includes(me) ? s.uids : [...s.uids, me], left:without(s.left, me), wait:without(s.wait, me)};
+    S.rsvp = {...S.rsvp, events:{...(S.rsvp.events || {}), [id]:{s:'going', at:Date.now()}}}; rev++;
+    watchSeats(id); watchLastMessage(id);
+    render(true); openModal(ticketModal(findEvent(id) || ev));
+    return;
+  }
+  if (r.status === 'refunded') {
+    S.payments[id] = {tableId:id, status:'refunded', reason:r.reason, amount:r.amount, paymentId:resp.razorpay_payment_id, at:Date.now()}; rev++;
+    render(true); openModal(noticeModal('The last seat went while you were paying', `Your ${fmtINR(r.amount || feeOf(ev))} is on its way back to you. Refunds usually reach you in 5 to 7 working days. You can join the waitlist instead.`, resp.razorpay_payment_id));
+    return;
+  }
+  render(true);
+  openModal(noticeModal('We\u2019re still confirming your payment', 'If you were charged, your seat will show up here within a few minutes. If it doesn\u2019t, send us the payment reference below from You \u203a Suggest a change.', resp.razorpay_payment_id));
+}
+async function subscribeFlow(b){
+  const P = S.pricing && S.pricing.plan; if (!P) return;
+  const err = $('#sub-err');
+  const showErr = t => { if (err) { err.textContent = t; err.hidden = false; } };
+  const label = b.textContent;
+  const reset = () => { if (b.isConnected) { b.disabled = false; b.textContent = label; } };
+  b.disabled = true; b.textContent = 'Opening payment\u2026'; if (err) err.hidden = true;
+  const [r] = await Promise.all([payApi({action:'subscribe'}), loadCheckout().catch(() => {})]);
+  if (r.already) { await afterMember(); return; }
+  if (r.error) { reset(); showErr(payErr(r)); return; }
+  if (!window.Razorpay) { reset(); showErr('The payment window didn\u2019t load. Check your connection and try again.'); return; }
+  const me = myProfile() || {};
+  let lastError = '';
+  const rz = new window.Razorpay({
+    key:r.keyId, subscription_id:r.subscriptionId,
+    name:'Flames', description:`Membership \u00b7 ${fmtINR(r.amount)} a month`,
+    prefill:{name:me.name || ''}, notes:{uid:S.uid}, theme:{color:'#F05A28'},
+    modal:{confirm_close:true, ondismiss:() => { reset(); if (lastError) showErr(lastError + ' Try again, or pay another way.'); else toast('Membership not started. You can subscribe any time from You.'); }},
+    handler:resp => confirmSubscription(resp),
+  });
+  rz.on('payment.failed', x => { lastError = (x && x.error && x.error.description) || 'The payment didn\u2019t go through.'; });
+  rz.open();
+}
+async function confirmSubscription(resp){
+  openModal(`<div class="reserve" role="status"><h3>Starting your membership\u2026</h3><p class="r-what">This takes a few seconds. Keep this screen open.</p></div>`);
+  let r = {};
+  for (let i = 0; i < 4; i++) {
+    r = await payApi({action:'sub-verify', subscriptionId:resp.razorpay_subscription_id, paymentId:resp.razorpay_payment_id, signature:resp.razorpay_signature});
+    if (r.status || (r.error && r.error !== 'server' && r.error !== 'network') || i === 3) break;
+    await sleep(1000 * (i + 1));
+  }
+  if (r.member) {
+    S.sub = {...(S.sub || {}), subscriptionId:resp.razorpay_subscription_id, status:r.status, activeUntil:r.activeUntil, renewsOn:r.renewsOn, cancelAtEnd:false, amount:S.pricing.plan.amount};
+    await afterMember();
+    openModal(noticeModal('You\u2019re a member', `Book every table free.${r.renewsOn ? ' Renews on ' + fmtLong(r.renewsOn) + '.' : ''} Cancel any time from You.`));
+    return;
+  }
+  render(true);
+  openModal(noticeModal('We\u2019re still confirming your membership', 'If you were charged, your membership will show up within a few minutes. If it doesn\u2019t, send us the payment reference below from You \u203a Suggest a change.', resp.razorpay_payment_id));
+}
+async function afterMember(){
+  S.showPlans = false; rev++;
+  const me = myProfile(); if (me && me.planChoice !== 'member') setMe({...me, planChoice:'member', planChoiceAt:Date.now()});
+  render(true); handleHash();
+}
+async function cancelMembership(b){
+  b.disabled = true; b.textContent = 'Cancelling\u2026';
+  const r = await payApi({action:'sub-cancel'});
+  closeModal();
+  if (r.error) { render(true); toast(payErr(r)); return; }
+  S.sub = {...(S.sub || {}), status:r.status, activeUntil:r.activeUntil, cancelAtEnd:r.cancelAtEnd}; rev++; render(true);
+  toast(r.member ? `Membership won\u2019t renew. You\u2019re a member until ${fmtLong(r.activeUntil)}.` : 'Membership cancelled.');
+}
+// Re-reads the membership once if it looks expired (catches renewals when the webhook isn't set up).
+async function refreshMembership(){
+  if (S.subRefreshed || !S.sub || !S.sub.subscriptionId || isMember() || S.sub.cancelAtEnd) return;
+  if (!['active', 'pending', 'authenticated'].includes(S.sub.status)) return;
+  S.subRefreshed = true;
+  const r = await payApi({action:'sub-refresh'});
+  if (r && r.activeUntil) { S.sub = {...S.sub, status:r.status, activeUntil:r.activeUntil, renewsOn:r.renewsOn}; rev++; scheduleRender(); }
+}
+const showingPlans = () => { const me = myProfile(); return !!(me && !S.ob.active && S.mode === 'live' && hasPlan() && !isMember() && (S.showPlans || !me.planChoice)); };
+const allActivities = () => [...S.libActs, ...ACTIVITIES];
+const activityById = id => id ? (S.myActs.find(a => a.id === id) || allActivities().find(a => a.id === id) || null) : null;
+function planOf(ev){ const a = activityById(ev.activityId); return (Array.isArray(ev.plan) && ev.plan.length) ? ev.plan : (a ? a.parts : []); }
+function listOf(ev, key){ const a = activityById(ev.activityId); return Array.isArray(ev[key]) && ev[key].length ? ev[key] : ((a && a[key]) || []); }
+const totalMins = parts => (parts || []).reduce((n, p) => n + (Number(p.mins) || 0), 0);
+function fmtDur(m){ m = Number(m) || 0; const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`; }
+function planLine(parts){ return parts && parts.length ? `${parts.map(p => p.what).filter(Boolean).join(' \u2192 ')} \u00b7 ${fmtDur(totalMins(parts))}` : ''; }
+
+/* =========================================================
+   Store: one small interface over Firebase (live) and this device (local mode)
+     listen({doc}|{col, where, order, limit}, onData, onError) -> stop()
+     get(path) · write([{path, data, merge}]) all-or-nothing · transact(fn) · NOW = server clock
+   ========================================================= */
+const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const mapCode = c => ({'permission-denied':'invalid_argument','unauthenticated':'invalid_argument','invalid-argument':'invalid_argument',
+  'failed-precondition':'invalid_argument','resource-exhausted':'quota_exceeded','unavailable':'unavailable','deadline-exceeded':'unavailable'})[c] || 'unavailable';
+// Loads Firebase and finds out who (if anyone) is already signed in on this device.
+async function firebaseInit(cfg){
+  const [appMod, authMod, F] = await Promise.all([
+    import(FIREBASE_SDK + 'firebase-app.js'), import(FIREBASE_SDK + 'firebase-auth.js'), import(FIREBASE_SDK + 'firebase-firestore.js')]);
+  const app = appMod.initializeApp(cfg);
+  const auth = authMod.getAuth(app);
+  const user = await new Promise(res => { const stop = authMod.onAuthStateChanged(auth, u => { stop(); res(u); }); });
+  return {app, auth, authMod, F, user};
+}
+// The database, for one signed-in person. Everything they save is kept under their account's ID.
+function firebaseStore(fb, user){
+  const F = fb.F;
+  const idToken = () => user.getIdToken();
+  const fs = F.getFirestore(fb.app);
+  const conv = v => {
+    if (v && typeof v.toMillis === 'function') return v.toMillis();
+    if (Array.isArray(v)) return v.map(conv);
+    if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = conv(v[k]); return o; }
+    return v;
+  };
+  const read = s => s.exists() ? conv(s.data({serverTimestamps:'estimate'})) : null;
+  const ref = p => F.doc(fs, p);
+  const err = e => (e && e.flames) ? e : {code:mapCode(e && e.code), message:String(e && e.message)};
+  const query = spec => {
+    const parts = [F.collection(fs, spec.col)];
+    if (spec.where) parts.push(F.where(...spec.where));
+    if (spec.order) parts.push(F.orderBy(...spec.order));
+    if (spec.limit) parts.push(F.limit(spec.limit));
+    return F.query(...parts);
+  };
+  return {
+    idToken,
+    uid: user.uid,
+    NOW: F.serverTimestamp(),
+    listen(spec, next, onErr){
+      const fail = e => onErr && onErr(err(e));
+      if (spec.doc) return F.onSnapshot(ref(spec.doc), s => next({exists:s.exists(), id:s.id, data:read(s)}), fail);
+      return F.onSnapshot(query(spec), s => next(s.docs.map(d => ({id:d.id, data:read(d)}))), fail);
+    },
+    async get(path){ try { const s = await F.getDoc(ref(path)); return {exists:s.exists(), data:read(s)}; } catch(e) { throw err(e); } },
+    async write(ops){
+      const b = F.writeBatch(fs);
+      for (const o of ops) o.merge ? b.set(ref(o.path), o.data, {merge:true}) : b.set(ref(o.path), o.data);
+      try { await b.commit(); } catch(e) { throw err(e); }
+    },
+    async transact(fn){
+      try {
+        return await F.runTransaction(fs, async t => fn({
+          get: async p => { const s = await t.get(ref(p)); return {exists:s.exists(), data:s.exists() ? conv(s.data()) : null}; },
+          set: (p, d, merge) => { merge ? t.set(ref(p), d, {merge:true}) : t.set(ref(p), d); },
+        }));
+      } catch(e) { throw err(e); }
+    },
+  };
+}
+function localStore(){
+  const KEY = 'flames-local-v2';
+  let docs = {};
+  try { docs = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e) {}
+  const subs = new Set();
+  const NOW = {__now:true};
+  const clone = v => v == null ? null : JSON.parse(JSON.stringify(v));
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const fill = v => { if (v && v.__now) return Date.now(); if (Array.isArray(v)) return v.map(fill); if (isObj(v)) { const o = {}; for (const k in v) o[k] = fill(v[k]); return o; } return v; };
+  const deep = (a, b) => { const o = {...(isObj(a) ? a : {})}; for (const k in b) o[k] = isObj(b[k]) && isObj(o[k]) ? deep(o[k], b[k]) : b[k]; return o; };
+  const colOf = p => p.split('/').slice(0, -1).join('/');
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(docs)); } catch(e) {} };
+  const apply = ops => { for (const o of ops) { const d = fill(o.data); docs[o.path] = o.merge ? deep(docs[o.path], d) : d; } save(); setTimeout(() => subs.forEach(s => s()), 0); };
+  const run = spec => {
+    let rows = Object.entries(docs).filter(([p]) => colOf(p) === spec.col).map(([p, d]) => ({id:p.split('/').pop(), data:clone(d)}));
+    if (spec.where) { const [f, , v] = spec.where; rows = rows.filter(r => r.data[f] === v); }
+    if (spec.order) { const [f, dir] = spec.order; rows.sort((a, b) => ((a.data[f] > b.data[f]) ? 1 : -1) * (dir === 'desc' ? -1 : 1)); }
+    if (spec.limit) rows = rows.slice(0, spec.limit);
+    return rows;
+  };
+  return {
+    uid:'me', NOW,
+    listen(spec, next){
+      const fire = () => spec.doc ? next({exists: spec.doc in docs, id: spec.doc.split('/').pop(), data: clone(docs[spec.doc])}) : next(run(spec));
+      subs.add(fire); setTimeout(fire, 0); return () => subs.delete(fire);
+    },
+    async get(p){ return {exists: p in docs, data: clone(docs[p])}; },
+    async write(ops){ apply(ops); },
+    async transact(fn){ const ops = []; const r = await fn({get: async p => ({exists: p in docs, data: clone(docs[p])}), set: (p, d, merge) => ops.push({path:p, data:d, merge})}); apply(ops); return r; },
+  };
+}
+
+/* =========================================================
+   Live data: listen only to what this person needs
+   ========================================================= */
+const SUBS = new Map();
+function watch(key, spec, onData){
+  if (SUBS.has(key) || !S.store) return;
+  const stop = S.store.listen(spec, d => { onData(d); rev++; scheduleRender(); if (S.pendingHash) handleHash(); },
+    e => { console.warn('Flames: stopped listening to ' + key, e); SUBS.delete(key); });
+  SUBS.set(key, stop);
+}
+function unwatch(prefix){ for (const [k, stop] of [...SUBS]) if (k.startsWith(prefix)) { try { stop(); } catch(e) {} SUBS.delete(k); } }
+function ensureMembers(uids){ for (const uid of uids) if (uid) watch('m:' + uid, {doc:'members/' + uid}, d => { if (d.exists) S.members[uid] = d.data; else delete S.members[uid]; }); }
+function inPod(id){ const s = seatDoc(id); return s.uids.includes(S.uid) || s.left.includes(S.uid); }
+function watchSeats(id){
+  watch('s:' + id, {doc:'seats/' + id}, d => {
+    S.seats[id] = norm(d.data);
+    if (inPod(id)) { ensureMembers(S.seats[id].uids); watchLastMessage(id); }
+    if (S.openPod === id) watchMessages(id);
+    if (myStatus({id}) === 'going' && !S.seats[id].uids.includes(S.uid)) repairSeat(id);
+  });
+}
+function watchLastMessage(id){
+  if (!inPod(id)) return;
+  watch('last:' + id, {col:`pods/${id}/messages`, order:['at','desc'], limit:1}, rows => { S.lastMsg[id] = rows[0] ? rows[0].data : null; });
+}
+function watchMessages(id){
+  if (!id || !inPod(id)) return;
+  watch('msgs:' + id, {col:`pods/${id}/messages`, order:['at','desc'], limit:100}, rows => {
+    S.msgs[id] = rows.map(r => ({...r.data, id:r.id})).reverse();
+    ensureMembers(S.msgs[id].map(m => m.uid));
+  });
+}
+function syncCity(){
+  const city = (myProfile() || {}).city || null;
+  if (city === S.cityWatched) return;
+  unwatch('city'); S.cityTables = {}; S.cityWatched = city;
+  if (city) watch('city', {col:'tables', where:['city', '==', city]}, rows => { S.cityTables = Object.fromEntries(rows.map(r => [r.id, r.data])); syncSeats(); });
+  syncSeats();
+}
+function syncSeats(){
+  const city = (myProfile() || {}).city, t0 = startOfToday();
+  for (const ev of allEvents()) if ((ev.city === city && evDate(ev) >= t0) || myStatus(ev) || isHost(ev)) watchSeats(ev.id);
+}
+function syncMyTables(){
+  const known = id => S.curated.some(e => e.id === id) || S.cityTables[id];
+  for (const id of Object.keys(S.rsvp.events || {})) {
+    if (!known(id)) watch('t:' + id, {doc:'tables/' + id}, d => { if (d.exists) S.extraTables[id] = d.data; else delete S.extraTables[id]; });
+    watchSeats(id);
+  }
+}
+
+/* =========================================================
+   Saving: seats in one all-or-nothing step, speed bumps, unique codes
+   ========================================================= */
+const without = (a, u) => (a || []).filter(x => x !== u);
+function reportWriteError(e){
+  console.warn('Flames: a save was refused or failed.', e);
+  const code = e && e.code;
+  if (code === 'invalid_argument') toast('Flames couldn’t save that. Reload and try again.');
+  else if (code === 'quota_exceeded') toast('Flames has hit its daily limit. Try again tomorrow.');
+  else toast('Couldn’t save that. Check your connection and try again.');
+}
+async function setMe(me){
+  const cityChanged = (myProfile() || {}).city !== me.city;
+  S.members[S.uid] = me; rev++;
+  if (cityChanged) syncCity();
+  try { await S.store.write([{path:'members/' + S.uid, data:me}]); } catch(e) { reportWriteError(e); }
+}
+// Take a seat (or a waitlist spot). The transaction re-reads the seat list and retries if someone else
+// changed it first, and the database rule refuses any write that would seat more people than there are seats.
+async function joinTable(ev, toWaitlist){
+  const id = ev.id, me = S.uid;
+  try {
+    await S.store.transact(async tx => {
+      const seats = norm((await tx.get('seats/' + id)).data);
+      if (!toWaitlist && !seats.uids.includes(me) && (Number(ev.taken)||0) + seats.uids.length >= Number(ev.seats)) throw {flames:'full'};
+      tx.set('seats/' + id, toWaitlist
+        ? {uids:without(seats.uids, me), left:without(seats.left, me), wait:[...without(seats.wait, me), me]}
+        : {uids:seats.uids.includes(me) ? seats.uids : [...seats.uids, me], left:without(seats.left, me), wait:without(seats.wait, me)});
+      tx.set('rsvps/' + me, {events:{[id]:{s:toWaitlist ? 'wait' : 'going', at:Date.now()}}}, true);
+    });
+    const s = seatDoc(id);
+    S.seats[id] = toWaitlist ? {uids:without(s.uids, me), left:without(s.left, me), wait:[...without(s.wait, me), me]}
+      : {uids:s.uids.includes(me) ? s.uids : [...s.uids, me], left:without(s.left, me), wait:without(s.wait, me)};
+    S.rsvp = {...S.rsvp, events:{...(S.rsvp.events || {}), [id]:{s:toWaitlist ? 'wait' : 'going', at:Date.now()}}}; rev++;
+    watchSeats(id); watchLastMessage(id);
+    return 'ok';
+  } catch(e) {
+    if (e && e.flames === 'full') return 'full';
+    if (e && e.code === 'invalid_argument') return 'full';
+    reportWriteError(e); return 'error';
+  }
+}
+async function leaveTable(ev){
+  const id = ev.id, me = S.uid, wasSeated = myStatus(ev) === 'going';
+  try {
+    await S.store.transact(async tx => {
+      const seats = norm((await tx.get('seats/' + id)).data);          // all reads first,
+      const rd = (await tx.get('rsvps/' + me)).data || {events:{}};
+      const events = {...(rd.events || {})};
+      if (wasSeated) events[id] = {s:'left', at:Date.now()}; else delete events[id];
+      tx.set('seats/' + id, {uids:without(seats.uids, me), wait:without(seats.wait, me), left:wasSeated ? [...without(seats.left, me), me] : without(seats.left, me)});
+      tx.set('rsvps/' + me, {events});                                  // then all writes
+    });
+    const s = seatDoc(id);
+    S.seats[id] = {uids:without(s.uids, me), wait:without(s.wait, me), left:wasSeated ? [...without(s.left, me), me] : without(s.left, me)};
+    const ev2 = {...(S.rsvp.events || {})}; if (wasSeated) ev2[id] = {s:'left', at:Date.now()}; else delete ev2[id];
+    S.rsvp = {...S.rsvp, events:ev2}; rev++;
+    return wasSeated ? 'left' : 'unwaited';
+  } catch(e) { reportWriteError(e); return 'error'; }
+}
+// Fixes seats saved by the previous version of Flames, which kept no seat list.
+const repaired = new Set();
+function repairSeat(id){
+  if (repaired.has(id)) return; repaired.add(id);
+  const ev = findEvent(id); if (ev) joinTable(ev, false);
+}
+// Sets a new table: the table, its code, its seat list (with the host in it) and the host's booking are saved together.
+// The code document can only ever be created once, so two tables can never share a code.
+async function createTable(ev){
+  const me = S.uid;
+  if (S.lastTableAt && Date.now() - S.lastTableAt < 5 * 60e3) return {ok:false, reason:'slow'};
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = newCode();
+    if (findByCode(code)) continue;
+    try { if ((await S.store.get('codes/' + code)).exists) continue; } catch(e) {}
+    const table = {...ev, code, hostUid:me, createdAt:S.store.NOW};
+    delete table.src;
+    try {
+      await S.store.write([
+        {path:'tables/' + ev.id, data:table},
+        {path:'codes/' + code, data:{tableId:ev.id, hostUid:me}},
+        {path:'seats/' + ev.id, data:{uids:[me], left:[], wait:[]}},
+        {path:'rsvps/' + me, data:{events:{[ev.id]:{s:'going', at:Date.now()}}}, merge:true},
+        {path:'limits/' + me, data:{lastTableAt:S.store.NOW}, merge:true},
+      ]);
+      S.lastTableAt = Date.now();
+      S.extraTables[ev.id] = {...table, createdAt:Date.now()}; rev++;
+      watch('t:' + ev.id, {doc:'tables/' + ev.id}, d => { if (d.exists) S.extraTables[ev.id] = d.data; });
+      watchSeats(ev.id);
+      return {ok:true, code};
+    } catch(e) {
+      if (e && e.code === 'invalid_argument') {
+        let clash = false;
+        try { clash = (await S.store.get('codes/' + code)).exists; } catch(e2) {}
+        if (clash) continue;
+        return {ok:false, reason:'slow'};
+      }
+      reportWriteError(e); return {ok:false, reason:'error'};
+    }
+  }
+  return {ok:false, reason:'error'};
+}
+// Saves a plan to My plans (one private document per person, up to 50 plans).
+async function saveMyPlan(ev, D){
+  const id = (D && D.fromMine && D.activityId) ? D.activityId : 'p' + rnd(8);
+  const plan = {name:ev.title, tagline:ev.desc.slice(0, 160), time:ev.time, kind:ev.kind, seats:ev.seats, vibe:ev.vibe, parts:ev.plan, included:ev.included, bring:ev.bring, prompts:ev.prompts, savedAt:Date.now()};
+  S.myActs = [{...plan, id}, ...S.myActs.filter(a => a.id !== id)]; rev++;
+  try { await S.store.write([{path:'myactivities/' + S.uid, data:{items:{[id]:plan}}, merge:true}]); } catch(e) { reportWriteError(e); }
+}
+// Saves a host's changes to their table. If the time or place changed, the table chat gets an update.
+async function updateTable(ev, changes){
+  const id = ev.id;
+  try { await S.store.write([{path:'tables/' + id, data:changes, merge:true}]); }
+  catch(e) { reportWriteError(e); return false; }
+  for (const m of [S.extraTables, S.cityTables]) if (m[id]) m[id] = {...m[id], ...changes};
+  if (!S.extraTables[id] && !S.cityTables[id]) S.extraTables[id] = {...ev, ...changes};
+  rev++;
+  const notes = [];
+  if (changes.date !== ev.date || changes.time !== ev.time) notes.push(`${fmtDate(changes)}, ${fmtTime(changes)}`);
+  if (changes.area !== ev.area || changes.city !== ev.city) notes.push(`${changes.area}, ${changes.city}`);
+  if ((changes.venue || '') !== (ev.venue || '') && changes.venue) notes.push(changes.venue);
+  if (notes.length && goingUids(ev).length > 1) sendMessage(id, ('Update from your host. New details: ' + notes.join(' \u00b7 ')).slice(0, 500)).catch(() => {});
+  return true;
+}
+// Messages are stamped with the database's clock, so they sort correctly whatever each phone's clock says.
+async function sendMessage(id, text){
+  if (S.lastMsgAt && Date.now() - S.lastMsgAt < 2000) return 'slow';
+  S.lastMsgAt = Date.now();
+  const mid = Date.now().toString(36) + rnd(6);
+  try {
+    await S.store.write([
+      {path:`pods/${id}/messages/${mid}`, data:{uid:S.uid, text:text.slice(0, 500), at:S.store.NOW}},
+      {path:'limits/' + S.uid, data:{lastMsgAt:S.store.NOW}, merge:true},
+    ]);
+    return 'ok';
+  } catch(e) {
+    if (e && e.code === 'invalid_argument') return 'refused';
+    reportWriteError(e); return 'error';
+  }
+}
+// Looks up an invite code: tables already loaded first, then the codes list in the database.
+async function lookupCode(c){
+  const code = String(c || '').trim().toUpperCase();
+  if (!code) return null;
+  const local = findByCode(code); if (local) return local;
+  if (!S.store || S.mode !== 'live') return null;
+  try {
+    const hit = await S.store.get('codes/' + code); if (!hit.exists || !hit.data.tableId) return null;
+    const id = hit.data.tableId;
+    const t = await S.store.get('tables/' + id); if (!t.exists) return null;
+    S.extraTables[id] = t.data; rev++;
+    watch('t:' + id, {doc:'tables/' + id}, d => { if (d.exists) S.extraTables[id] = d.data; });
+    watchSeats(id);
+    return findEvent(id);
+  } catch(e) { return null; }
+}
+
+/* =========================================================
+   Rendering
+   ========================================================= */
+let rq = false;
+function scheduleRender(){ if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; render(false); }); }
+function isTyping(){
+  const a = document.activeElement;
+  return !!(a && a.closest && a.closest('#view') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function render(force){
+  rev++;
+  if (force || !isTyping()) renderView(); else S.viewDirty = true;
+  renderTabbar(); renderSheet(); renderPodMsgs();
+}
+function renderView(){
+  const v = $('#view');
+  const key = (S.mode === 'signin' ? 'signin' : myProfile() && !S.ob.active ? (showingPlans() ? 'mship' : S.tab) : 'ob' + S.ob.step) + '|' + (S.openPod || '') + '|' + (S.goingOpen || '');
+  const keep = key === S.lastKey ? v.scrollTop : 0;
+  let html;
+  if (S.mode === 'loading') html = viewLoading();
+  else if (S.mode === 'signin') html = viewSignIn();
+  else if (!myProfile() || S.ob.active) html = viewOnboarding();
+  else if (showingPlans()) html = viewMembership();
+  else if (S.tab === 'plans') html = viewPlans();
+  else if (S.tab === 'going') html = S.goingOpen ? viewGoingDetail() : viewGoing();
+  else if (S.tab === 'host') html = viewHost();
+  else if (S.tab === 'pods') html = S.openPod ? viewPod() : viewPods();
+  else if (S.tab === 'you') html = viewYou();
+  else html = viewDiscover();
+  v.innerHTML = html;
+  v.scrollTop = keep;
+  S.lastKey = key; S.viewDirty = false;
+  if (S.tab === 'pods' && S.openPod) renderPodMsgs(true);
+}
+function noticeHtml(){
+  let n = S.note;
+  if (!n && S.mode === 'preview') n = S.previewReason === 'setup'
+    ? 'Not connected to a database yet, so plans stay on this device. Add your Firebase settings to config.js (see README).'
+    : 'Can’t connect right now, so plans you make stay on this device. Reload to try again.';
+  return n ? `<p class="notice">${esc(n)}</p>` : '';
+}
+
+function viewLoading(){
+  return `<div class="loading"><div><div class="brand">Flames</div><p style="margin-top:14px">Setting the tables…</p></div></div>`;
+}
+
+/* ---------- onboarding ---------- */
+function viewMembership(){
+  const P = S.pricing, plan = P.plan, me = myProfile() || {}, first = !me.planChoice;
+  const per = plan.interval > 1 ? `every ${plan.interval} ${plan.period.replace(/ly$/, '')}s` : ({daily:'a day', weekly:'a week', monthly:'a month', quarterly:'a quarter', yearly:'a year'}[plan.period] || 'a month');
+  return `<div class="ob mship">
+    ${first ? '' : '<button class="link" data-act="plans-close" style="align-self:flex-start">Back</button>'}
+    <p class="qn">${first ? 'One last thing' : 'Membership'}</p>
+    <h1 class="q">How do you want to join tables?</h1>
+    <section class="plan-opt hl" aria-labelledby="po-m">
+      <div class="po-head"><h2 id="po-m">Flames membership</h2><p class="po-price">${fmtINR(plan.amount)}<small> ${per}</small></p></div>
+      <ul class="po-list">
+        <li>Book every table free, whatever its price</li>
+        <li>Renews automatically ${per}</li>
+        <li>Cancel any time from You</li>
+      </ul>
+      <p id="sub-err" class="form-error" role="alert" hidden></p>
+      <button class="btn block" data-act="subscribe">Subscribe for ${fmtINR(plan.amount)} ${per}</button>
+    </section>
+    <section class="plan-opt" aria-labelledby="po-p">
+      <div class="po-head"><h2 id="po-p">Pay per table</h2><p class="po-price"><small>Each table\u2019s price</small></p></div>
+      <ul class="po-list">
+        <li>Free to join</li>
+        <li>Pay a table\u2019s price when you book it. Free tables stay free.</li>
+      </ul>
+      <button class="btn secondary block" data-act="skip-plan">${first ? 'Skip, I\u2019ll pay per table' : 'Keep paying per table'}</button>
+    </section>
+    <p class="fine">Payments by Razorpay, with UPI AutoPay or a card. Hosting your own table is always free.</p>
+    ${P.mode === 'test' ? '<p class="testnote">Test mode: no real money moves.</p>' : ''}
+  </div>`;
+}
+function viewSignIn(){
+  const inApp = /FBAN|FBAV|Instagram|Line\/|Snapchat|; wv\)|LinkedInApp|Twitter/i.test(navigator.userAgent);
+  return `<div class="ob welcome signin">
+    <div class="wordmark">Flames</div>
+    <p class="tagline">Strangers at eight.<br>Regulars by Friday.</p>
+    <p class="fine">Tables of 4 to 12 people, matched on how you like to talk. First names only, no swiping.</p>
+    <div class="grow"></div>
+    ${S.guest ? '<p class="notice">Flames now saves your profile to your Google account. Sign in to keep your flavour, bookings and chats, on this phone and any other.</p>' : ''}
+    ${inApp ? `<p class="notice">Google sign-in doesn\u2019t work inside this app\u2019s browser. Copy the link and open it in Chrome or Safari.</p>
+      <button class="btn secondary block" data-act="copy-link">Copy link</button>` : ''}
+    <p id="si-err" class="form-error" role="alert" hidden></p>
+    <button class="btn block" data-act="google">Continue with Google</button>
+    <p class="si-note">Google only signs you in. People at your table see your first name, nothing else.</p>
+  </div>`;
+}
+function viewOnboarding(){
+  const o = S.ob;
+  if (o.step === 0){
+    return `<div class="ob welcome">
+      <div class="wordmark">Flames</div>
+      <p class="tagline">Strangers at eight.<br>Regulars by Friday.</p>
+      <p class="fine">Tables of 4 to 12 people, matched on how you like to talk. First names only, no swiping.</p>
+      <div class="grow"></div>
+      ${noticeHtml()}
+      <button class="btn block" data-act="ob-next">Find my flavour</button>
+    </div>`;
+  }
+  if (o.step === 1){
+    return `<form class="ob" data-form="ob-name">
+      ${progress(1)}
+      <p class="qn">Before we start</p>
+      <h1 class="q">What should your table call you?</h1>
+      <div class="field"><label for="ob-name">First name</label>
+        <input class="input" id="ob-name" name="name" maxlength="24" autocomplete="given-name" placeholder="e.g. Abhilasha" value="${esc(o.name)}" required></div>
+      <div class="field"><label for="ob-city">Your city</label>
+        <select class="select" id="ob-city" name="city">${CITIES.map(c => `<option${c===o.city?' selected':''}>${c}</option>`).join('')}</select></div>
+      <p class="page-sub" style="margin:0">Only your first name is shown, and only to people seated at your table.</p>
+      <div class="grow"></div>
+      <button class="btn block" type="submit">Next</button>
+    </form>`;
+  }
+  const qi = o.step - 2;
+  if (qi < QUIZ.length){
+    const Q = QUIZ[qi];
+    return `<div class="ob">
+      ${progress(o.step)}
+      <p class="qn">Question ${qi+1} of ${QUIZ.length}</p>
+      <h1 class="q">${esc(Q.q)}</h1>
+      <div class="opts">${Q.o.map((op,i) => `<button class="opt" data-act="ob-answer" data-i="${i}" aria-pressed="${o.answers[qi]===i}">${esc(op.t)}</button>`).join('')}</div>
+      <div class="grow"></div>
+      <button class="link" data-act="ob-back" style="align-self:flex-start">Back</button>
+    </div>`;
+  }
+  const t = traitsFrom(o.answers), k = flavourOf(t), f = flav(k);
+  return `<div class="reveal" style="${cvars(k)}">
+    <p class="lbl">${esc(o.name)}, your flavour</p>
+    <h1 class="name">${f.name}</h1>
+    <p class="role">${f.role}</p>
+    <p>${esc(f.blurb)}</p>
+    <div class="grow" style="flex:1"></div>
+    <button class="btn onflav block" data-act="ob-finish">Show me my tables</button>
+    <button class="link" data-act="ob-retake">Retake the quiz</button>
+  </div>`;
+}
+function progress(step){
+  const total = QUIZ.length + 1;
+  return `<div class="progress" aria-hidden="true">${Array.from({length:total}, (_,i) => `<i class="${i < step ? 'on':''}"></i>`).join('')}</div>`;
+}
+
+/* ---------- discover ---------- */
+function eventCard(ev){
+  const f = flav(ev.flavour), m = matchPct(ev), left = seatsLeft(ev), st = myStatus(ev);
+  const pills = [];
+  if (m != null) pills.push(`<span class="pill strong">${m}% match</span>`);
+  if (st === 'going') pills.push('<span class="pill ok">You’re going</span>');
+  else if (st === 'wait') pills.push('<span class="pill">Waitlisted</span>');
+  else if (left === 0) pills.push('<span class="pill warn">Full</span>');
+  else pills.push(`<span class="pill${left <= 2 ? ' warn':''}">${left} seat${left===1?'':'s'} left</span>`);
+  if (ev.cancelled) pills.unshift('<span class="pill warn">Cancelled</span>');
+  if (ev.women) pills.push('<span class="pill">Women only</span>');
+  if (ev.vis === 'private') pills.push('<span class="pill">Invite only</span>');
+  return `<button class="ecard striped" data-act="open" data-id="${esc(ev.id)}" style="${cvars(ev.flavour)}">
+    <div class="ehead"><span><i class="fdot"></i>${esc(f.name)} · ${esc(KINDS[ev.kind] || 'Table')}</span><span class="price">${fmtPrice(ev)}</span></div>
+    <h3 class="etitle">${esc(ev.title)}</h3>
+    <p class="emeta">${fmtDate(ev)}, ${fmtTime(ev)} · ${esc(ev.area)}</p>
+    ${planOf(ev).length ? `<p class="aplan">${esc(planLine(planOf(ev)))}</p>` : ''}
+    <div class="efoot">${pills.join('')}</div>
+  </button>`;
+}
+function viewDiscover(){
+  const me = myProfile();
+  const t0 = startOfToday();
+  let evs = allEvents().filter(ev => ev.city === me.city && ev.vis !== 'private' && !ev.cancelled && evDate(ev) >= t0);
+  const total = evs.length;
+  const ds = evs.map(evDate).sort((a,b) => a - b);
+  const spanTxt = ds.length ? (ds.length > 1 ? `${fmtDay(ds[0])} to ${fmtDay(ds[ds.length-1])}` : fmtDay(ds[0])) : '';
+  const f = S.filter;
+  if (f === 'free') evs = evs.filter(ev => !(Number(ev.price) > 0));
+  else if (f === 'women') evs = evs.filter(ev => ev.women);
+  else if (f !== 'all') evs = evs.filter(ev => ev.kind === f);
+  const wRank = ev => ev.women ? (me.womenFirst ? 0 : me.woman ? 1 : 2) : 1;
+  evs.sort((a,b) => (wRank(a) - wRank(b)) || (matchPct(b) - matchPct(a)) || (evDate(a) - evDate(b)));
+  const featured = f === 'all' ? evs.find(ev => seatsLeft(ev) > 0 && !myStatus(ev) && (!ev.women || me.woman)) : null;
+  const rest = featured ? evs.filter(ev => ev !== featured) : evs;
+  const ff = featured ? flav(featured.flavour) : null;
+  return `
+    <header class="d-head">
+      <p class="brand">Flames</p>
+      <label class="city"><span class="sr">City</span>
+        <select data-change="city">${CITIES.map(c => `<option${c===me.city?' selected':''}>${c}</option>`).join('')}</select></label>
+    </header>
+    <h1 class="d-title">Tables in ${esc(me.city)}</h1>
+    <p class="d-sub">${total ? `${total} open · ${spanTxt}` : 'No tables set yet'}</p>
+    ${noticeHtml()}
+    ${me.womenFirst ? '<p class="notice">Women-first mode is on. Women-only tables are listed first.</p>' : ''}
+    ${featured ? `<button class="feature striped" data-act="open" data-id="${esc(featured.id)}" style="${cvars(featured.flavour)}">
+      <div class="row"><span>Best match for you</span><b>${matchPct(featured)}% match</b></div>
+      <h3>${esc(featured.title)}</h3>
+      <p class="meta">${esc(KINDS[featured.kind]||'Table')} · ${fmtDate(featured)}, ${fmtTime(featured)} · ${esc(featured.area)} · ${fmtPrice(featured)}</p>
+      ${planOf(featured).length ? `<p class="aplan">${esc(planLine(planOf(featured)))}</p>` : ''}
+      <p class="why">${esc((reasons(featured)[0]||{}).t || '')}</p>
+    </button>` : ''}
+    <div class="chips" role="group" aria-label="Filter tables">
+      ${FILTERS.map(([k,l]) => `<button class="chip" data-act="filter" data-f="${k}" aria-pressed="${S.filter===k}">${l}</button>`).join('')}
+    </div>
+    <div class="list">
+      ${rest.length ? rest.map(eventCard).join('') : `<div class="empty"><span>No ${f==='all'?'':'matching '}tables in ${esc(me.city)} yet. Be the first to set one.</span><button class="btn" data-act="tab" data-tab="host">Set a table</button></div>`}
+    </div>`;
+}
+
+/* ---------- event sheet ---------- */
+function tableViz(ev){
+  const n = Math.max(2, Math.min(12, Number(ev.seats)||6));
+  const named = goingUids(ev), anon = Number(ev.taken)||0, tf = ev.takenFlavours||[];
+  const seats = [];
+  const seated = myStatus(ev) === 'going' || isHost(ev);
+  named.forEach(uid => { const m = S.members[uid] || {}; seats.push({k:m.flav || 'biscuit', label:(uid===S.uid ? 'You' : (seated ? memberName(uid) : flav(m.flav).name)), init:(seated ? memberName(uid).slice(0,1).toUpperCase() : ''), me:uid===S.uid}); });
+  for (let i=0;i<anon;i++) seats.push({k:tf[i] || 'biscuit', label:flav(tf[i]).name + ' guest', init:''});
+  while (seats.length < n) seats.push(null);
+  const html = seats.slice(0, n).map((s,i) => {
+    const a = (-90 + i*360/n) * Math.PI/180, x = 50 + 44*Math.cos(a), y = 50 + 44*Math.sin(a);
+    if (!s) return `<span class="seat empty" style="left:${x}%;top:${y}%" title="Open seat"></span>`;
+    return `<span class="seat${s.me?' me':''}" style="left:${x}%;top:${y}%;${cvars(s.k)}" title="${esc(s.label)}">${esc(s.init)}</span>`;
+  }).join('');
+  const taken = Math.min(n, seats.filter(Boolean).length);
+  return `<div class="table-viz" role="img" aria-label="${taken} of ${n} seats taken">${html}
+    <div class="top"><div><b>${n - taken}</b><span>open seat${n-taken===1?'':'s'}</span></div></div></div>`;
+}
+function sheetHtml(ev){
+  const f = flav(ev.flavour), m = matchPct(ev), st = myStatus(ev), left = seatsLeft(ev), me = myProfile() || {};
+  const host = isHost(ev), dt = evDate(ev);
+  const revealAt = new Date(dt.getTime() - 24*3600e3);
+  const seated = st === 'going' || host;
+  const venueLine = ev.src === 'member' ? (ev.venue || 'Shared by the host') :
+    (seated && Date.now() >= revealAt.getTime() ? ev.venue : `Shared ${fmtDay(revealAt)}, ${fmtClock(revealAt)}`);
+  const names = goingUids(ev).filter(u => u !== S.uid).map(memberName);
+  const seatedNote = seated
+    ? 'The outlined seat is yours. ' + (names.length ? `Seated with ${names.slice(0,4).map(esc).join(', ')}${names.length>4?' and more':''}${ev.taken?` and ${ev.taken} matched guest${ev.taken==1?'':'s'}`:''}.` : (ev.taken ? `${ev.taken} matched guest${ev.taken==1?' is':'s are'} seated. First names appear in your pod chat.` : 'You’re the first one here.'))
+    : 'Colours show each guest’s flavour. First names appear once you’re seated.';
+  let cta = '', hint = '';
+  const myPay = payOf(ev);
+  const fee = feeOf(ev), paid = paidFor(ev), member = !!S.pricing && isMember(), priced = Number(ev.price) > 0;
+  if (ev.cancelled){
+    cta = `<button class="btn block" disabled>Cancelled by the host</button>
+           ${seated || st === 'left' ? `<button class="btn secondary block" data-act="pod" data-id="${esc(ev.id)}">Read the table chat</button>` : ''}`;
+    hint = myPay && myPay.status === 'refunded' ? `Your ${fmtINR(myPay.amount)} is being refunded. It usually reaches you in 5 to 7 working days.`
+      : myPay && myPay.status === 'refund_failed' ? 'Your refund didn\u2019t go through automatically. The Flames team will sort it out; write to us from You \u203a Suggest a change if you don\u2019t hear back.'
+      : host ? 'You cancelled this table. Everyone at it was told in the chat.' : '';
+  } else if (host){
+    cta = `${checkPhase(ev) === 'open' ? `<button class="btn block" data-act="going-open" data-id="${esc(ev.id)}">${myCheckin(ev) ? 'Checked in · ice breakers' : 'Check in'}</button>` : ''}
+           <button class="btn ${checkPhase(ev) === 'open' ? 'secondary ' : ''}block" data-act="invite" data-id="${esc(ev.id)}">${ICON.share} Copy invite</button>
+           ${ev.src === 'member' && !isPast(ev) ? `<button class="btn secondary block" data-act="edit-table" data-id="${esc(ev.id)}">Edit table</button>` : ''}
+           <button class="btn secondary block" data-act="pod" data-id="${esc(ev.id)}">Open table chat</button>
+           ${ev.src === 'member' && !isPast(ev) ? `<button class="link danger" data-act="cancel-table-ask" data-id="${esc(ev.id)}" style="justify-self:center">Cancel this table</button>` : ''}`;
+    hint = `You’re hosting. Invite code <b>${esc(ev.code)}</b>.`;
+  } else if (st === 'going'){
+    cta = `${checkPhase(ev) === 'open' ? `<button class="btn block" data-act="going-open" data-id="${esc(ev.id)}">${myCheckin(ev) ? 'Checked in · ice breakers' : 'Check in'}</button>` : ''}
+           <button class="btn ${checkPhase(ev) === 'open' ? 'secondary ' : ''}block" data-act="pod" data-id="${esc(ev.id)}">Open table chat</button>
+           <button class="btn secondary block" data-act="leave" data-id="${esc(ev.id)}">Give up my seat</button>`;
+    hint = `Door code ${doorCode(ev)}. Show it at check-in.`;
+  } else if (st === 'left' && !isPast(ev) && !(ev.women && !me.woman) && left > 0){
+    cta = `<button class="btn block" data-act="seat" data-id="${esc(ev.id)}">${paid || !fee ? 'Save my seat again' : 'Reserve again for ' + fmtINR(fee)}${!fee && !paid && Number(ev.price)>0 ? ' · ' + fmtPrice(ev) : ''}</button>
+           <button class="btn secondary block" data-act="pod" data-id="${esc(ev.id)}">Read the table chat</button>`;
+    hint = paid ? 'You gave up this seat. You\u2019ve already paid, so rejoining is free.' : 'You gave up this seat. The chat is read-only until you rejoin.';
+  } else if (st === 'wait'){
+    cta = `<button class="btn secondary block" data-act="leave" data-id="${esc(ev.id)}">Leave the waitlist</button>`;
+    hint = 'You’re on the waitlist. If a seat opens, it’s yours.';
+  } else if (isPast(ev)){
+    cta = `<button class="btn block" disabled>This table has wrapped up</button>`;
+  } else if (ev.women && !me.woman){
+    cta = `<button class="btn block" disabled>Women-only table</button>`;
+    hint = 'Turn on “I’m a woman” under You › Safety to join women-only tables.';
+  } else if (left === 0){
+    cta = `<button class="btn block" data-act="seat" data-id="${esc(ev.id)}">Join the waitlist</button>`;
+  } else if (fee){
+    cta = `<button class="btn block" data-act="seat" data-id="${esc(ev.id)}">Reserve for ${fmtINR(fee)}</button>`;
+    hint = `Paid securely through Razorpay when you book.${hasPlan() ? ' Members book free.' : ''}`;
+  } else {
+    cta = `<button class="btn block" data-act="seat" data-id="${esc(ev.id)}">Save my seat${priced && !paid && !member ? ' · ' + fmtPrice(ev) : ''}</button>`;
+    hint = paid ? 'You\u2019ve already paid for this table, so saving your seat is free.'
+      : member && priced ? `Free for members (usually ${fmtPrice(ev)}).`
+      : priced ? 'You pay at the table. Cancel up to 24 hours before at no cost.' : 'Free table. Pay only for what you order.';
+  }
+  if (st === 'left' && !host && !cta.includes('data-act="pod"')) cta += `<button class="btn secondary block" data-act="pod" data-id="${esc(ev.id)}">Read the table chat</button>`;
+  if (!host && st !== 'going' && !ev.cancelled) cta += `<button class="btn secondary block" data-act="invite" data-id="${esc(ev.id)}">${ICON.share} Invite a friend</button>`;
+  const safety = [];
+  if (ev.verified) safety.push(['ok', `Verified host: ${esc(hostLabel(ev))}`]);
+  else safety.push(['pending', `Hosted by ${esc(hostLabel(ev))}. Host verification is pending.`]);
+  if (ev.src === 'curated') safety.push(['ok','Venue visited and checked by the Flames team']);
+  if (ev.women) safety.push(['ok','Women-only table, with cab-home buddies paired on the night']);
+  safety.push(['ok','First names only, revealed once you’re seated']);
+  safety.push(['ok','Door code at check-in, so only seated guests get in']);
+  return `
+  <div class="s-top" style="${cvars(ev.flavour)}">
+    <div class="s-bar">
+      <button class="iconbtn" data-act="close-sheet" aria-label="Close">${ICON.close}</button>
+      <button class="iconbtn" data-act="invite" data-id="${esc(ev.id)}" aria-label="Copy invite">${ICON.share}</button>
+    </div>
+    <p class="s-kind"><i class="fdot"></i>${esc(f.name)} table · ${esc(KINDS[ev.kind]||'Table')}${ev.vis==='private' ? ' · Invite only' : ''}${ev.women ? ' · Women only' : ''}</p>
+    <h2 class="s-title">${esc(ev.title)}</h2>
+    ${ev.cancelled ? `<p class="notice" role="status">Cancelled by the host.${ev.cancelNote ? ' \u201c' + esc(ev.cancelNote) + '\u201d' : ''}</p>` : ''}
+    <div class="s-host">Hosted by ${esc(hostLabel(ev))} ${ev.verified ? `<span class="badge">${ICON.check} Verified</span>` : ''}</div>
+  </div>
+  <div class="s-body">
+    ${m != null ? `<div class="matchbox">
+      <div class="h"><b>${m}%</b><span>match for a ${esc(flav(me.flav).name)}</span></div>
+      <ul class="reasons">${reasons(ev).map(r => `<li class="${r.ok?'':'no'}">${esc(r.t)}</li>`).join('')}</ul>
+    </div>` : ''}
+    ${planHtml(ev)}
+    <div>
+      <p class="block-h">The table</p>
+      ${tableViz(ev)}
+      <p class="seated-note">${seatedNote}</p>
+    </div>
+    <div class="details">
+      <p class="block-h" style="margin:0 0 2px">Details</p>
+      <div class="leader"><span>When</span><span>${fmtDate(ev)}, ${fmtTime(ev)}</span></div>
+      <div class="leader"><span>Where</span><span>${esc(ev.area)}, ${esc(ev.city)}</span></div>
+      <div class="leader"><span>Venue</span><span>${esc(venueLine)}</span></div>
+      <div class="leader"><span>Seats</span><span>${seatsTaken(ev)} of ${ev.seats} taken</span></div>
+      <div class="leader"><span>Price</span><span>${paid ? fmtINR(payOf(ev).amount) + ' paid' : member && priced ? `Free for members (${fmtPrice(ev)})` : fmtPrice(ev)}</span></div>
+      <div class="leader"><span>Invite code</span><span>${esc(ev.code)}</span></div>
+    </div>
+    ${ev.desc ? `<p class="desc">${esc(ev.desc)}</p>` : ''}
+    <div>
+      <p class="block-h">Safety</p>
+      <ul class="safety">${safety.map(([c,t]) => `<li class="${c==='pending'?'pending':''}">${c==='pending'?ICON.clock:ICON.check}<span>${t}</span></li>`).join('')}</ul>
+    </div>
+  </div>
+  <div class="s-cta">${cta}${hint ? `<p class="hint">${hint}</p>` : ''}</div>`;
+}
+function planHtml(ev){
+  const parts = planOf(ev); if (!parts.length) return '';
+  let t = evDate(ev).getTime();
+  const rows = parts.map(p => { const at = new Date(t); t += (Number(p.mins) || 0) * 60e3;
+    return `<li><span class="pt">${fmtClock(at)}</span><div><b>${esc(p.what)}</b><span class="w">${esc([p.where, fmtDur(p.mins)].filter(Boolean).join(' \u00b7 '))}</span></div></li>`; }).join('');
+  const inc = listOf(ev, 'included'), bring = listOf(ev, 'bring');
+  return `<div>
+      <p class="block-h">The plan</p>
+      <ol class="timeline">${rows}<li class="end"><span class="pt">${fmtClock(new Date(t))}</span><div><span class="w">Wrap up</span></div></li></ol>
+      ${inc.length ? `<p class="block-h" style="margin-top:16px">Included</p><ul class="bul">${inc.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${bring.length ? `<p class="block-h" style="margin-top:16px">Bring</p><ul class="bul">${bring.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    </div>`;
+}
+function renderSheet(){
+  const sh = $('#sheet');
+  const ev = S.openEvent && findEvent(S.openEvent);
+  if (ev && myProfile()){
+    const st = sh.scrollTop;
+    sh.innerHTML = sheetHtml(ev);
+    sh.scrollTop = st;
+    sh.classList.add('open');
+  } else {
+    sh.classList.remove('open');
+  }
+}
+
+/* ---------- plans ---------- */
+function miniCard(ev, side){
+  return `<button class="mini striped" data-act="open" data-id="${esc(ev.id)}" style="${cvars(ev.flavour)}">
+    <div><h3>${esc(ev.title)}</h3><p>${fmtDate(ev)}, ${fmtTime(ev)} · ${esc(ev.area)}</p></div>
+    <div class="side">${side}</div>
+  </button>`;
+}
+function viewPlans(){
+  const evs = allEvents().slice().sort((a,b) => evDate(a) - evDate(b));
+  const upcoming = ev => !isPast(ev);
+  const going = evs.filter(ev => myStatus(ev) === 'going' && !isHost(ev) && upcoming(ev));
+  const hosting = evs.filter(ev => isHost(ev) && upcoming(ev));
+  const wait = evs.filter(ev => myStatus(ev) === 'wait' && upcoming(ev));
+  const invited = evs.filter(ev => ev.vis === 'private' && S.unlocked.has(String(ev.code).toUpperCase()) && !myStatus(ev) && !isHost(ev) && upcoming(ev));
+  return `
+    <h1 class="page-h">My plans</h1>
+    <p class="page-sub">Your seats, your tables and any invites you’ve opened.</p>
+    ${noticeHtml()}
+    <form class="codebox" data-form="code">
+      <label class="lab" for="code-in" style="font-weight:600;color:var(--text-1)">Got an invite code?</label>
+      <div class="row"><input class="input" id="code-in" name="code" maxlength="12" placeholder="CHAI28" autocomplete="off" aria-describedby="code-help"><button class="btn" type="submit">Find table</button></div>
+      <small id="code-help" class="muted">Every table has one. Private tables can only be found this way.</small>
+    </form>
+    ${invited.length ? `<h2 class="sec-h">Invites <em>${invited.length}</em></h2><div class="stack">${invited.map(ev => miniCard(ev, '<span class="pill">Invite only</span>')).join('')}</div>` : ''}
+    <h2 class="sec-h">Going <em>${going.length}</em></h2>
+    <div class="stack">${going.length ? going.map(ev => miniCard(ev, ev.cancelled ? '<span class="pill warn">Cancelled</span>' : `<span>Door code</span><b>${doorCode(ev)}</b>`)).join('') : `<div class="empty"><span>No seats saved yet. Your best match is waiting on Discover.</span><button class="btn" data-act="tab" data-tab="discover">Browse tables</button></div>`}</div>
+    <h2 class="sec-h">Hosting <em>${hosting.length}</em></h2>
+    <div class="stack">${hosting.length ? hosting.map(ev => miniCard(ev, ev.cancelled ? '<span class="pill warn">Cancelled</span>' : `<span>${seatsTaken(ev)}/${ev.seats} seated</span><b>${esc(ev.code)}</b>`)).join('') : `<div class="empty"><span>Have a chai spot, a game or a recipe to share? Set your own table, public or invite-only.</span><button class="btn" data-act="tab" data-tab="host">Set a table</button></div>`}</div>
+    ${wait.length ? `<h2 class="sec-h">Waitlist <em>${wait.length}</em></h2><div class="stack">${wait.map(ev => miniCard(ev, '<span>Waitlisted</span>')).join('')}</div>` : ''}`;
+}
+
+/* ---------- going: check in at the venue, then ice breakers ---------- */
+const ICEBREAKERS = [
+  'What’s the best thing you’ve eaten this month?',
+  'What’s a small thing that made your week better?',
+  'If you could master one skill overnight, what would it be?',
+  'What did you want to be when you were ten?',
+  'Which place in this city would you take a visitor first?',
+  'What song have you had on repeat lately?',
+  'What’s the most spontaneous thing you’ve ever done?',
+  'What’s a hobby you’d pick up if you had more time?',
+  'What’s your go-to chai or coffee order?',
+  'What’s a book, show or film you keep recommending?',
+  'What’s something you changed your mind about recently?',
+  'What’s the most interesting place you’ve visited in India?',
+  'What’s a family tradition you love?',
+  'Mountains, beach or a lazy weekend at home?',
+  'What’s the best advice anyone has given you?',
+  'What does your perfect Sunday look like?',
+  'What’s a skill you’re quietly proud of?',
+  'What’s one thing on your list for this year?',
+  'What food did you hate as a kid but love now?',
+  'Who’s someone you look up to, and why?',
+  'What brought you to this table today?',
+  'What’s a question you wish people asked you more often?',
+  'If this table had a theme song, what would it be?',
+  'What’s the last thing that made you laugh out loud?',
+];
+// A table runs from its start time for as long as its plan (at least 2 hours).
+const tableEnd = ev => new Date(evDate(ev).getTime() + Math.max(120, totalMins(planOf(ev)) || 0) * 60e3);
+// early: more than 30 minutes before the start. open: check-in allowed. over: an hour after the table ends.
+function checkPhase(ev){
+  if (ev.cancelled) return 'cancelled';
+  const now = Date.now(), st = evDate(ev).getTime();
+  if (now < st - 30 * 60e3) return 'early';
+  if (now > tableEnd(ev).getTime() + 60 * 60e3) return 'over';
+  return 'open';
+}
+const myCheckin = ev => (S.checkins[ev.id] || {})[S.uid] || null;
+function goingTables(){
+  return allEvents().filter(ev => (myStatus(ev) === 'going' || isHost(ev)) && (ev.cancelled ? !isPast(ev) : checkPhase(ev) !== 'over'))
+    .sort((a,b) => evDate(a) - evDate(b));
+}
+// Who has checked in at a table. Only people seated there (or its host) can read this.
+const CI_TRIED = new Set();
+function watchCheckins(id, force){
+  const ev = findEvent(id); if (!ev || !S.store) return;
+  if (!(myStatus(ev) === 'going' || myStatus(ev) === 'left' || isHost(ev))) return;
+  if (CI_TRIED.has(id) && !force) return;
+  CI_TRIED.add(id);
+  if (force) unwatch('ci:' + id);
+  watch('ci:' + id, {col:`checkins/${id}/people`}, rows => { S.checkins[id] = Object.fromEntries(rows.map(r => [r.id, r.data])); });
+}
+function distM(a, b){
+  const R = 6371e3, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat/2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtDist = m => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
+const GEO_ERR = {
+  1:'Location is blocked for Flames. Allow location for this site in your browser settings (tap the lock or settings icon next to the address), then try again.',
+  2:'Your phone couldn’t work out where you are. Turn on location and try again.',
+  3:'Finding your location took too long. Step near a window or outside, then try again.',
+};
+function getPosition(){
+  return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, {enableHighAccuracy:true, timeout:20000, maximumAge:0}));
+}
+// Looks a place up on OpenStreetMap. Returns a list of matches, [] when nothing matched, or null when the lookup failed.
+async function geocode(q){
+  const key = String(q).toLowerCase().trim();
+  if (!key) return [];
+  if (S.geoCache[key]) return S.geoCache[key];
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=in&q=' + encodeURIComponent(q), {signal:ctl.signal, headers:{'Accept-Language':'en'}});
+    clearTimeout(timer);
+    if (!r.ok) return null;
+    const rows = (await r.json()).map(x => ({lat:Number(x.lat), lng:Number(x.lon), label:String(x.display_name || '').split(',').slice(0, 3).join(',').trim()}))
+      .filter(x => isFinite(x.lat) && isFinite(x.lng));
+    S.geoCache[key] = rows;
+    return rows;
+  } catch(e) { return null; }
+}
+// Where the table is, and how close counts as "there": the host's pin (250 m), else the venue by name (400 m), else the neighbourhood (2.5 km).
+async function venueSpot(ev){
+  const g = ev.geo;
+  if (g && isFinite(g.lat) && isFinite(g.lng)) return {lat:Number(g.lat), lng:Number(g.lng), radius:250, how:'pin'};
+  const tries = [];
+  if (ev.venue) tries.push([[ev.venue, ev.area, ev.city].filter(Boolean).join(', '), 400, 'venue']);
+  tries.push([[ev.area, ev.city].filter(Boolean).join(', '), 2500, 'area']);
+  let failed = false;
+  for (const [q, radius, how] of tries) {
+    const rows = await geocode(q);
+    if (rows === null) { failed = true; continue; }
+    if (rows.length) return {lat:rows[0].lat, lng:rows[0].lng, radius, how};
+  }
+  return failed ? {error:'lookup'} : null;
+}
+// Everyone at a table gets the same questions in the same order: the host's own first, then the Flames deck.
+function iceDeck(ev){
+  let h = 2166136261;
+  for (const c of String(ev.id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  h = h || 1;
+  const rand = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  const deck = ICEBREAKERS.slice();
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const own = listOf(ev, 'prompts').map(q => ({q, host:true}));
+  const seen = new Set(own.map(x => x.q.toLowerCase()));
+  return [...own, ...deck.filter(q => !seen.has(q.toLowerCase())).map(q => ({q, host:false}))];
+}
+function viewGoing(){
+  const list = goingTables();
+  list.forEach(ev => watchCheckins(ev.id));
+  const now = list.filter(ev => !ev.cancelled && checkPhase(ev) === 'open');
+  const later = list.filter(ev => !ev.cancelled && checkPhase(ev) === 'early');
+  const off = list.filter(ev => ev.cancelled);
+  const side = ev => {
+    if (ev.cancelled) return '<span class="pill warn">Cancelled</span>';
+    if (myCheckin(ev)) return '<span class="pill ok">Checked in</span>';
+    if (checkPhase(ev) === 'open') return '<span class="pill strong">Check in now</span>';
+    const opens = new Date(evDate(ev).getTime() - 30 * 60e3);
+    return `<span>Check-in from</span><b>${fmtClock(opens)}</b>`;
+  };
+  const card = ev => `<button class="mini striped" data-act="going-open" data-id="${esc(ev.id)}" style="${cvars(ev.flavour)}">
+      <div><h3>${esc(ev.title)}</h3><p>${fmtDate(ev)}, ${fmtTime(ev)} · ${esc(ev.area)}${isHost(ev) ? ' · Hosting' : ''}</p></div>
+      <div class="side">${side(ev)}</div>
+    </button>`;
+  return `
+    <h1 class="page-h">Going</h1>
+    <p class="page-sub">Tables you have a seat at. Check in when you arrive to unlock the ice breakers.</p>
+    ${noticeHtml()}
+    ${now.length ? `<h2 class="sec-h">Happening now <em>${now.length}</em></h2><div class="stack">${now.map(card).join('')}</div>` : ''}
+    ${later.length ? `<h2 class="sec-h">Coming up <em>${later.length}</em></h2><div class="stack">${later.map(card).join('')}</div>` : ''}
+    ${off.length ? `<h2 class="sec-h">Cancelled <em>${off.length}</em></h2><div class="stack">${off.map(card).join('')}</div>` : ''}
+    ${!list.length ? `<div class="empty"><span>No seats yet. Save a seat at a table and it shows up here, ready to check in on the day.</span><button class="btn" data-act="tab" data-tab="discover">Find a table</button></div>` : ''}`;
+}
+function viewGoingDetail(){
+  const ev = findEvent(S.goingOpen);
+  if (!ev) return `<button class="back-link" data-act="going-back">${ICON.back} Going</button><div class="empty" style="margin-top:16px"><span>This table isn’t available any more.</span></div>`;
+  watchCheckins(ev.id);
+  const id = esc(ev.id), host = isHost(ev), st = myStatus(ev), ph = checkPhase(ev), mine = myCheckin(ev);
+  const seated = st === 'going' || host;
+  const start = evDate(ev), opens = new Date(start.getTime() - 30 * 60e3);
+  const reveal = new Date(start.getTime() - 24 * 3600e3);
+  const venue = ev.src === 'member' ? (ev.venue || '') : (seated && Date.now() >= reveal.getTime() ? (ev.venue || '') : '');
+  const mapsQ = ev.geo && isFinite(ev.geo.lat) ? `${ev.geo.lat},${ev.geo.lng}` : [venue, ev.area, ev.city].filter(Boolean).join(', ');
+  const msg = S.ci[ev.id], busy = S.ciBusy === ev.id;
+  const cancelBtn = `<button class="btn secondary" data-act="going-cancel" data-id="${id}">${host ? 'Cancel table' : 'Cancel'}</button>`;
+  let box;
+  if (ev.cancelled) box = `<div class="ci-state warn">${ICON.close}<span><b>Cancelled by the host.</b>${ev.cancelNote ? ' “' + esc(ev.cancelNote) + '”' : ''}</span></div>`;
+  else if (!seated) box = `<div class="ci-state">${ICON.close}<span>You don’t have a seat at this table any more.</span></div>`;
+  else if (mine) box = `<div class="ci-state ok">${ICON.check}<span><b>You’re checked in</b> since ${fmtClock(new Date(mine.at || Date.now()))}${mine.how === 'area' ? ', matched to the neighbourhood' : ''}. Ice breakers are below.</span></div>`;
+  else if (ph === 'early') box = `<div class="ci-state">${ICON.clock}<span>Check-in opens at <b>${fmtClock(opens)}</b>${opens.toDateString() === new Date().toDateString() ? ' today' : ' on ' + fmtDay(opens)}, 30 minutes before the table starts.</span></div>
+      <div class="ci-row"><button class="btn" disabled>Check in</button>${cancelBtn}</div>`;
+  else if (ph === 'open') box = `<div class="ci-state">${ICON.pin}<span>${start.getTime() <= Date.now() ? '<b>The table has started.</b>' : `<b>Starts at ${fmtTime(ev)}.</b>`} Check in when you’re at the venue. Flames checks your location once, to confirm you’re there.</span></div>
+      ${msg ? `<p class="ci-msg ${esc(msg.kind)}" role="status">${esc(msg.text)}</p>` : ''}
+      <div class="ci-row"><button class="btn" data-act="check-in" data-id="${id}"${busy ? ' disabled' : ''}>${busy ? 'Checking…' : 'Check in'}</button>${cancelBtn}</div>`;
+  else box = `<div class="ci-state">${ICON.clock}<span>This table has wrapped up.</span></div>`;
+  let ice;
+  if (mine && !ev.cancelled) {
+    const deck = iceDeck(ev), n = deck.length, i = (((S.ice[ev.id] || 0) % n) + n) % n, c = deck[i];
+    ice = `<h2 class="sec-h">Ice breakers <em>${i + 1} of ${n}</em></h2>
+      <div class="ice-card" style="${cvars(ev.flavour)}" aria-live="polite"><p class="ice-src">${c.host ? 'From your host' : 'Ice breaker'}</p><p class="ice-q">${esc(c.q)}</p></div>
+      <div class="ci-row" style="margin-top:12px"><button class="btn secondary" data-act="ice-prev" data-id="${id}">Previous</button><button class="btn" data-act="ice-next" data-id="${id}">Next question</button></div>
+      <p class="muted" style="margin-top:8px">Everyone at this table gets these questions in the same order, so you can go round together.</p>`;
+  } else {
+    ice = `<h2 class="sec-h">Ice breakers</h2><div class="ice-lock">${ICON.lock}<span>${ph === 'over' || ev.cancelled ? 'Ice breakers were for people who checked in at this table.' : 'Check in at the venue to unlock ice breaker questions for this table.'}</span></div>`;
+  }
+  const ci = S.checkins[ev.id] || {};
+  const uids = goingUids(ev).slice();
+  if (ev.src === 'member' && ev.hostUid && !uids.includes(ev.hostUid)) uids.unshift(ev.hostUid);
+  ensureMembers(uids);
+  const anon = Number(ev.taken) || 0;
+  const inCount = uids.filter(u => ci[u]).length;
+  const who = `<h2 class="sec-h">Who’s here <em>${inCount} of ${uids.length + anon} checked in</em></h2>
+    <ul class="who-list">${uids.map(u => `<li class="${ci[u] ? 'in' : ''}"><span>${u === S.uid ? 'You' : esc(memberName(u))}${ev.src === 'member' && u === ev.hostUid ? ' · host' : ''}</span><span>${ci[u] ? 'Checked in ' + fmtClock(new Date(ci[u].at || Date.now())) : 'Not yet'}</span></li>`).join('')}${anon ? `<li><span>${anon} matched guest${anon === 1 ? '' : 's'}</span><span>Can’t see</span></li>` : ''}</ul>`;
+  return `
+    <button class="back-link" data-act="going-back">${ICON.back} Going</button>
+    <h1 class="page-h">${esc(ev.title)}</h1>
+    <p class="page-sub">${fmtDate(ev)}, ${fmtTime(ev)} · ${esc(ev.area)}, ${esc(ev.city)}</p>
+    <div class="details">
+      ${venue ? `<div class="leader"><span>Venue</span><span>${esc(venue)}</span></div>` : ''}
+      ${seated ? `<div class="leader"><span>Door code</span><span>${doorCode(ev)}</span></div>` : ''}
+    </div>
+    <div class="ci-box">${box}</div>
+    ${ice}
+    ${who}
+    <div class="stack" style="margin-top:24px">
+      <button class="btn secondary block" data-act="pod" data-id="${id}">Open the table chat</button>
+      ${mapsQ && !ev.cancelled ? `<a class="btn secondary block" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQ)}" target="_blank" rel="noopener">${ICON.pin} Open the venue in Maps</a>` : ''}
+      <button class="link" data-act="open" data-id="${id}" style="justify-self:center">Full table details</button>
+    </div>`;
+}
+function cancelSeatModal(ev){
+  return `<div class="reserve" role="dialog" aria-modal="true" aria-labelledby="cs-h">
+    <h3 id="cs-h">Cancel your seat?</h3>
+    <p class="r-what">Your seat at ${esc(ev.title)} opens up for someone else. You can still read the table chat, and take the seat back while it’s free.</p>
+    <button class="btn block" data-act="modal-close">Keep my seat</button>
+    <button class="btn secondary block" data-act="leave" data-id="${esc(ev.id)}" data-confirmed="1">Cancel my seat</button>
+  </div>`;
+}
+function geoFieldHtml(D){
+  const G = S.geoFind, g = D.geo;
+  const results = !G ? '' : G.busy ? '<p class="muted" role="status">Looking it up…</p>'
+    : G.err ? `<p class="ci-msg warn" role="status">${esc(G.err)}</p>`
+    : `<div class="geo-res"><span class="muted">Tap the right place:</span>${G.rows.map((r, i) => `<button type="button" class="mini" data-act="geo-pick" data-i="${i}"><div><h3>${esc(r.label)}</h3></div></button>`).join('')}</div>`;
+  return `<div class="field">
+      <span class="lab">Venue location for check-in <span style="font-weight:500">(optional)</span></span>
+      ${g && isFinite(g.lat) ? `<p class="geo-on">${ICON.pin}<span>Pinned: ${esc(g.label || `${Number(g.lat).toFixed(5)}, ${Number(g.lng).toFixed(5)}`)}</span><button type="button" class="link" data-act="geo-clear">Remove</button></p>`
+        : '<small class="muted">Guests can check in when they’re within about 250 m of the pin. Without one, Flames looks up the venue and neighbourhood by name, which is less exact.</small>'}
+      <div class="ci-row"><button type="button" class="btn secondary" data-act="geo-find">Find the venue</button><button type="button" class="btn secondary" data-act="geo-here">Use where I am</button></div>
+      ${results}
+    </div>`;
+}
+
+/* ---------- host ---------- */
+function defaultDraft(){
+  const d = new Date(Date.now() + 5*86400e3);
+  const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const me = myProfile() || {};
+  return {step:'pick', activityId:'', actName:'', tagline:'', plan:[], included:'', bring:'', prompts:'', saveMine:false,
+    title:'', kind:'chai', date:iso, time:'18:00', city:me.city || 'Bengaluru', area:'', venue:'', seats:'6', pricing:'free', price:'', vis:'public', women:false, e:'50', d:'60', s:'50', desc:''};
+}
+function draftFromActivity(a, mine){
+  const D = defaultDraft();
+  return {...D, step:'form', activityId:a.id, actName:a.name, tagline:a.tagline || '', fromMine:!!mine,
+    plan:(a.parts || []).map(p => ({what:p.what || '', mins:String(p.mins || 60), where:p.where || ''})),
+    included:(a.included || []).join('\n'), bring:(a.bring || []).join('\n'), prompts:(a.prompts || []).join('\n'),
+    title:(a.name || '').slice(0, 60), kind:KINDS[a.kind] ? a.kind : 'chai', seats:String(a.seats || 6), time:/^\d\d:\d\d$/.test(a.time || '') ? a.time : D.time,
+    e:String(Math.round(((a.vibe || {}).e ?? .5) * 100)), d:String(Math.round(((a.vibe || {}).d ?? .5) * 100)), s:String(Math.round(((a.vibe || {}).s ?? .5) * 100)),
+    desc:a.tagline || ''};
+}
+// The host form, filled in from a table that's already set, for editing it.
+function draftFromTable(ev){
+  const v = ev.vibe || {}, pct = x => String(Math.round((x ?? .5) * 100));
+  return {step:'form', editId:ev.id, activityId:ev.activityId || '', actName:ev.title, tagline:'', fromMine:false, saveMine:false,
+    plan:planOf(ev).map(p => ({what:p.what || '', mins:String(p.mins || 60), where:p.where || ''})),
+    included:listOf(ev, 'included').join('\n'), bring:listOf(ev, 'bring').join('\n'), prompts:listOf(ev, 'prompts').join('\n'),
+    title:ev.title || '', kind:KINDS[ev.kind] ? ev.kind : 'chai', date:ev.date, time:ev.time, city:ev.city, area:ev.area || '', venue:ev.venue || '',
+    seats:String(ev.seats || 6), pricing:Number(ev.price) > 0 ? 'paid' : 'free', price:Number(ev.price) > 0 ? String(ev.price) : '',
+    vis:ev.vis === 'private' ? 'private' : 'public', women:!!ev.women, e:pct(v.e), d:pct(v.d), s:pct(v.s), desc:ev.desc || '', geo:ev.geo || null};
+}
+function activityCard(a, mine){
+  const k = flavourOf(a.vibe || {e:.5,d:.5,s:.5});
+  return `<div class="ecard striped" style="${cvars(k)}">
+    <span class="ekind">${esc(KINDS[a.kind] || 'Table')} \u00b7 ${fmtDur(totalMins(a.parts))} \u00b7 ${a.seats || 6} seats</span>
+    <h3 class="etitle">${esc(a.name)}</h3>
+    ${a.tagline ? `<p class="emeta">${esc(a.tagline)}</p>` : ''}
+    <p class="aplan">${esc((a.parts || []).map(p => p.what).join(' \u2192 '))}</p>
+    <div class="efoot"><button class="btn" data-act="pick-activity" data-id="${esc(a.id)}" data-mine="${mine ? 1 : ''}">Use this plan</button>
+    ${mine ? `<button class="link" data-act="my-act-del" data-id="${esc(a.id)}" style="margin-left:12px">Remove</button>` : ''}</div>
+  </div>`;
+}
+function viewHostPick(){
+  const tab = S.pickTab, cat = S.pickCat;
+  const lib = allActivities().filter(a => cat === 'all' || a.kind === cat);
+  const mine = S.myActs;
+  const cats = [['all','All'], ...Object.entries(KINDS).filter(([k]) => allActivities().some(a => a.kind === k))];
+  return `
+    <h1 class="page-h">Set a table</h1>
+    <p class="page-sub">Start from a ready-made plan, or build your own.</p>
+    ${noticeHtml()}
+    <div class="tabs3" role="group" aria-label="Plans">
+      <button class="t3" data-act="pick-tab" data-t="library" aria-pressed="${tab === 'library'}">Library</button>
+      <button class="t3" data-act="pick-tab" data-t="mine" aria-pressed="${tab === 'mine'}">My plans${mine.length ? ' (' + mine.length + ')' : ''}</button>
+      <button class="t3" data-act="build-own">New plan</button>
+    </div>
+    ${tab === 'library' ? `
+      <div class="chips" role="group" aria-label="Filter plans" style="margin-top:0">${cats.map(([k, l]) => `<button class="chip" data-act="pick-cat" data-c="${k}" aria-pressed="${cat === k}">${l}</button>`).join('')}</div>
+      <div class="list">${lib.map(a => activityCard(a, false)).join('')}</div>` : `
+      <div class="list">${mine.length ? mine.map(a => activityCard(a, true)).join('')
+        : `<div class="empty"><span>Plans you build are saved here so you can host them again in two taps.</span><button class="btn" data-act="build-own">Build your own plan</button></div>`}</div>`}`;
+}
+function planEditor(D){
+  const parts = D.plan.length ? D.plan : [{what:'', mins:'60', where:''}];
+  return `<div class="parts">${parts.map((p, i) => `
+      <div class="part">
+        <span class="pn">${i + 1}</span>
+        <div class="pf">
+          <input class="input" id="p-what-${i}" name="p-what-${i}" maxlength="60" placeholder="What happens, e.g. Pottery class" aria-label="Part ${i + 1}: what happens" value="${esc(p.what)}">
+          <div class="prow">
+            <input class="input" name="p-where-${i}" maxlength="60" placeholder="Kind of place" aria-label="Part ${i + 1}: kind of place" value="${esc(p.where)}">
+            <select class="select" name="p-mins-${i}" aria-label="Part ${i + 1}: how long">${MINS_OPTS.map(m => `<option value="${m}"${String(p.mins) === String(m) ? ' selected' : ''}>${fmtDur(m)}</option>`).join('')}</select>
+          </div>
+        </div>
+        ${parts.length > 1 ? `<button type="button" class="iconbtn" data-act="part-del" data-i="${i}" aria-label="Remove part ${i + 1}">${ICON.close}</button>` : '<span></span>'}
+      </div>`).join('')}
+    </div>
+    ${parts.length < 4 ? `<div class="addparts" role="group" aria-label="Add a part">${QUICK_PARTS.map(([k, l]) => `<button type="button" class="chip" data-act="part-add" data-k="${k}">+ ${l}</button>`).join('')}</div>` : '<p class="muted">Plans can have up to 4 parts.</p>'}
+    <p class="muted">${esc(planLine(parts.filter(p => p.what)) || 'Add what happens, where, and for how long.')}</p>`;
+}
+function viewHost(){
+  const D = S.draft || (S.draft = defaultDraft());
+  if (D.step !== 'form') return viewHostPick();
+  if (!D.plan.length) D.plan = [{what:'', mins:'60', where:''}];
+  const minDate = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+  const seg = (name, a, b) => `<div class="seg" role="radiogroup">
+      <input type="radio" id="${name}-a" name="${name}" value="${a[0]}"${D[name]===a[0]?' checked':''}><label for="${name}-a">${a[1]}<small>${a[2]}</small></label>
+      <input type="radio" id="${name}-b" name="${name}" value="${b[0]}"${D[name]===b[0]?' checked':''}><label for="${name}-b">${b[1]}<small>${b[2]}</small></label></div>`;
+  const editing = D.editId ? findEvent(D.editId) : null, seated = editing ? seatsTaken(editing) : 0;
+  return `
+    <h1 class="page-h">${editing ? 'Edit your table' : 'Set a table'}</h1>
+    <p class="page-sub">${editing ? 'Everyone at the table sees changes straight away. If you change when or where, we post the update in the table chat.' : 'Shape the plan, then pick when and where.'}</p>
+    ${noticeHtml()}
+    <form class="form" data-form="host" novalidate>
+      <div class="actsum striped" style="${cvars(flavourOf({e:Number(D.e)/100, d:Number(D.d)/100, s:Number(D.s)/100}))}">
+        <div><span class="ekind">${editing ? 'Your table' : D.activityId ? (D.fromMine ? 'From my plans' : 'From the library') : 'Your own plan'}</span>
+          <h3>${esc(D.actName || 'New plan')}</h3>${D.tagline ? `<p class="emeta">${esc(D.tagline)}</p>` : ''}</div>
+        ${editing ? '' : '<button type="button" class="link" data-act="change-activity">Change</button>'}
+      </div>
+      <div class="field"><span class="lab">The plan <span class="req">(at least one part)</span></span>${planEditor(D)}</div>
+      <div class="field"><label for="h-included">What’s included <span class="req">(one per line)</span></label>
+        <textarea class="textarea" id="h-included" name="included" maxlength="600" placeholder="e.g. Clay and firing">${esc(D.included)}</textarea></div>
+      <div class="field"><label for="h-bring">What to bring <span class="req">(one per line)</span></label>
+        <textarea class="textarea" id="h-bring" name="bring" maxlength="600" placeholder="e.g. Comfortable shoes">${esc(D.bring)}</textarea></div>
+      <div class="field"><label for="h-prompts">Conversation starters <span class="req">(one per line, shown in the table chat)</span></label>
+        <textarea class="textarea" id="h-prompts" name="prompts" maxlength="600" placeholder="e.g. What did you want to be at age ten?">${esc(D.prompts)}</textarea></div>
+      <div class="field"><label for="h-title">Table name <span class="req">(required)</span></label>
+        <input class="input" id="h-title" name="title" maxlength="60" placeholder="e.g. Sunday dosa & crosswords" value="${esc(D.title)}" required></div>
+      <div class="row2">
+        <div class="field"><label for="h-kind">Kind of table</label>
+          <select class="select" id="h-kind" name="kind">${Object.entries(KINDS).map(([k,l]) => `<option value="${k}"${D.kind===k?' selected':''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label for="h-seats">Seats <span class="seatcount" id="h-seats-out">${esc(D.seats)}</span></label>
+          <input type="range" id="h-seats" name="seats" min="${Math.max(4, Math.min(12, seated))}" max="12" step="1" value="${esc(D.seats)}"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="h-date">Date</label><input class="input" type="date" id="h-date" name="date" min="${minDate}" value="${esc(D.date)}" required></div>
+        <div class="field"><label for="h-time">Time</label><input class="input" type="time" id="h-time" name="time" value="${esc(D.time)}" required></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="h-city">City</label>
+          <select class="select" id="h-city" name="city">${CITIES.map(c => `<option${c===D.city?' selected':''}>${c}</option>`).join('')}</select></div>
+        <div class="field"><label for="h-area">Neighbourhood <span class="req">(required)</span></label><input class="input" id="h-area" name="area" maxlength="40" placeholder="e.g. Malleshwaram" value="${esc(D.area)}" required></div>
+      </div>
+      <div class="field"><label for="h-venue">Exact venue <span style="font-weight:500">(only seated guests see it)</span></label>
+        <input class="input" id="h-venue" name="venue" maxlength="80" placeholder="e.g. Upstairs at the corner café" value="${esc(D.venue)}"></div>
+      ${geoFieldHtml(D)}
+      <div class="field"><span class="lab">Who can find it?</span>
+        ${seg('vis', ['public','Public','Listed on Discover'], ['private','Invite only','Code needed to join'])}</div>
+      <div class="field"><span class="lab">Price</span>
+        ${seg('pricing', ['free','Free','Community table'], ['paid','Paid', S.pricing ? 'Guests pay when they book' : 'Guests pay at the table'])}
+        <input class="input" id="h-price" name="price" inputmode="numeric" maxlength="5" placeholder="₹ per person" aria-label="Price per person in rupees" value="${esc(D.price)}" ${D.pricing==='paid'?'':'hidden'}></div>
+      <div class="field"><span class="lab">Table vibe</span>
+        <div class="slider"><span>Calm</span><input type="range" name="e" min="0" max="100" value="${esc(D.e)}" aria-label="Pace, calm to lively"><span>Lively</span></div>
+        <div class="slider"><span>Easy chat</span><input type="range" name="d" min="0" max="100" value="${esc(D.d)}" aria-label="Talk, easy to deep"><span>Deep talk</span></div>
+        <div class="slider"><span>Loose</span><input type="range" name="s" min="0" max="100" value="${esc(D.s)}" aria-label="Plan, loose to structured"><span>Planned</span></div>
+      </div>
+      <label class="check"><input type="checkbox" name="women" ${D.women?'checked':''}><span>Women-only table<small>Only guests who’ve turned on “I’m a woman” can join.</small></span></label>
+      <div class="field"><label for="h-desc">Tell guests what to expect</label>
+        <textarea class="textarea" id="h-desc" name="desc" maxlength="400" placeholder="The feel of the evening, in a sentence or two.">${esc(D.desc)}</textarea></div>
+      ${editing ? (seated > 1 ? `<p class="muted">${seated} people are seated, so the table needs at least ${seated} seats. Guests who already paid keep their seats if you change the price; new guests pay the new price.</p>` : '')
+        : `<label class="check"><input type="checkbox" name="saveMine" ${D.saveMine?'checked':''}><span>Save this plan to My plans<small>So you can host it again in two taps. Only you see My plans.</small></span></label>`}
+      <p id="h-err" class="form-error" role="alert" hidden></p>
+      <button class="btn block" type="submit">${editing ? 'Save changes' : 'Set the table'}</button>
+      ${editing ? `<button type="button" class="btn secondary block" data-act="edit-cancel" data-id="${esc(editing.id)}">Cancel</button>` : ''}
+    </form>`;
+}
+
+/* ---------- pods ---------- */
+function viewPods(){
+  const mine = myTables();
+  const up = mine.filter(ev => !isPast(ev)), past = mine.filter(isPast);
+  const left = allEvents().filter(hasLeft).sort((a,b) => evDate(b) - evDate(a));
+  const card = ev => {
+    const last = S.lastMsg[ev.id];
+    const people = goingUids(ev).length + (Number(ev.taken)||0);
+    return miniCard(ev, `<span>${people} at the table</span>${last ? `<span class="last">${esc(memberName(last.uid))}: ${esc(last.text)}</span>` : '<span>Say hi</span>'}`).replace('data-act="open"', 'data-act="pod"');
+  };
+  return `
+    <h1 class="page-h">Pods</h1>
+    <p class="page-sub">Every table becomes a pod. Chat before the night, plan the rematch after.</p>
+    ${noticeHtml()}
+    ${up.length ? `<h2 class="sec-h">Coming up</h2><div class="stack">${up.map(card).join('')}</div>` : ''}
+    ${past.length ? `<h2 class="sec-h">Past tables</h2><div class="stack">${past.map(card).join('')}</div>` : ''}
+    ${left.length ? `<h2 class="sec-h">Tables you left <em>Read only</em></h2><div class="stack">${left.map(card).join('')}</div>` : ''}
+    ${!mine.length && !left.length ? `<div class="empty"><span>Save a seat at any table and its pod shows up here, with everyone seated alongside you.</span><button class="btn" data-act="tab" data-tab="discover">Find a table</button></div>` : ''}`;
+}
+function viewPod(){
+  const ev = findEvent(S.openPod);
+  if (!ev) return `<div class="empty"><span>This table isn’t available any more.</span><button class="btn" data-act="pod-back">Back to pods</button></div>`;
+  const uids = goingUids(ev);
+  if (ev.src === 'member' && !uids.includes(ev.hostUid)) uids.push(ev.hostUid);
+  const chips = uids.map(uid => { const m = S.members[uid] || {}; const n = uid === S.uid ? 'You' : memberName(uid); return `<span class="mchip" style="${cvars(m.flav)}"><i>${esc(n.slice(0,1))}</i>${esc(n)}</span>`; }).join('');
+  const anon = Number(ev.taken)||0;
+  return `
+    <div class="pod-head">
+      <button class="iconbtn" data-act="pod-back" aria-label="Back to pods">${ICON.back}</button>
+      <div><h1>${esc(ev.title)}</h1><p>${fmtDate(ev)}, ${fmtTime(ev)} · ${esc(ev.area)}</p></div>
+    </div>
+    <div class="members">${chips}${anon ? `<span class="mchip" style="${cvars('biscuit')}"><i>+${anon}</i>matched guests</span>` : ''}</div>
+    ${noticeHtml()}
+    ${listOf(ev, 'prompts').length ? `<div class="starters"><p class="block-h" style="margin:0">Conversation starters</p><ol>${listOf(ev, 'prompts').map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>` : ''}
+    <div class="msgs" id="podmsgs" aria-live="polite"></div>
+    ${canPost(ev) ? `<form class="composer" data-form="msg">
+      <label class="sr" for="msg-in">Message the table</label>
+      <input class="input" id="msg-in" name="msg" maxlength="500" placeholder="Message the table" autocomplete="off">
+      <button class="btn" type="submit">Send</button>
+    </form>
+    <div style="display:grid;gap:8px;margin-top:20px">
+      <button class="btn secondary block" data-act="rematch" data-id="${esc(ev.id)}">Plan the next one with this pod</button>
+      <button class="link" data-act="open" data-id="${esc(ev.id)}" style="justify-self:center">View table details</button>
+    </div>` : `<p class="form-error">${ev.cancelled ? 'This table was cancelled, so the chat is read-only.' : 'You gave up your seat, so this chat is read-only for you. Save a seat again to rejoin the conversation.'}</p>
+    <div style="display:grid;gap:8px;margin-top:12px">
+      <button class="btn secondary block" data-act="open" data-id="${esc(ev.id)}">View table details</button>
+    </div>`}`;
+}
+function renderPodMsgs(toBottom){
+  const box = $('#podmsgs'); if (!box || !S.openPod) return;
+  const msgs = podMessages(S.openPod);
+  box.innerHTML = msgs.length ? msgs.map(m => `<p class="msg${m.uid===S.uid?' mine':''}"><span class="who">${m.uid===S.uid?'You':esc(memberName(m.uid))} · ${fmtClock(new Date(m.at || Date.now()))}</span>${esc(m.text)}</p>`).join('')
+    : `<p class="none">No messages yet. Introduce yourself before you meet.</p>`;
+  if (toBottom) { const v = $('#view'); v.scrollTop = v.scrollHeight; }
+}
+
+/* ---------- you ---------- */
+function membershipHtml(){
+  const P = S.pricing; if (!P) return '';
+  if (isMember()) {
+    const s = S.sub, when = s.renewsOn || s.activeUntil;
+    return `<h2 class="sec-h">Membership</h2>
+      <div class="settings">
+        <p class="aplan"><b>Member</b>${s.amount ? ` \u00b7 ${fmtINR(s.amount)} a month` : ''}</p>
+        <p class="muted">${s.cancelAtEnd ? `Ends on ${fmtLong(s.activeUntil)}. It won\u2019t renew.` : s.status === 'pending' ? 'Your last renewal didn\u2019t go through. Razorpay will try again; check your UPI app or card.' : `Renews on ${fmtLong(when)}.`} Every table is free to book.</p>
+        ${s.cancelAtEnd ? '' : '<button class="btn secondary" data-act="sub-cancel-ask">Cancel membership</button>'}
+      </div>`;
+  }
+  return `<h2 class="sec-h">Membership</h2>
+    <div class="settings">
+      <p class="aplan">You pay each table\u2019s price when you book it.</p>
+      ${hasPlan() ? `<p class="muted">Members pay ${fmtINR(P.plan.amount)} a month and book every table without the fee.</p>
+        <button class="btn" data-act="membership">See membership</button>` : ''}
+    </div>`;
+}
+function paymentsHtml(){
+  const list = Object.values(S.payments).sort((a, b) => (b.at || 0) - (a.at || 0));
+  if (!list.length) return '';
+  return `<h2 class="sec-h">Payments</h2>
+    <div class="settings">${list.map(p => {
+      const ev = findEvent(p.tableId);
+      const state = p.status === 'paid' ? 'Paid' : p.status === 'refunded' ? 'Refunded' + (p.reason === 'full' ? ', the table was full' : p.reason === 'cancelled' ? ', the host cancelled' : '') : p.status === 'refund_failed' ? 'Refund pending, the host cancelled' : 'Processing';
+      return `<div class="payrow"><span>${esc((ev && ev.title) || p.title || 'Flames table')}</span><span>${fmtINR(p.amount)}</span>
+        <span class="sub">${state}${p.at ? ' \u00b7 ' + new Date(p.at).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'}) : ''}${p.mode === 'test' ? ' \u00b7 test payment' : ''} \u00b7 Ref ${esc(p.paymentId || '')}</span></div>`;
+    }).join('')}</div>`;
+}
+function viewYou(){
+  const me = myProfile(), f = flav(me.flav), t = me.t || {e:.5,d:.5,s:.5};
+  const all = allEvents();
+  const joined = all.filter(ev => myStatus(ev) === 'going' && !isHost(ev)).length;
+  const hosted = all.filter(isHost).length;
+  const pods = myTables().length;
+  const trait = (l, r, v) => `<div class="trait"><div class="ends"><span>${l}</span><span>${r}</span></div><div class="track"><span class="dot" style="left:${Math.round(v*100)}%"></span></div></div>`;
+  return `
+    <div class="flavcard" style="${cvars(me.flav)}">
+      <p class="lbl">${esc(me.name)}’s flavour</p>
+      <h1 class="name">${f.name}</h1>
+      <p class="role">${f.role}</p>
+      <p>${esc(f.blurb)}</p>
+    </div>
+    ${noticeHtml()}
+    <h2 class="sec-h">How you like a table</h2>
+    <div class="traits">${trait('Calm','Lively',t.e)}${trait('Easy chat','Deep talk',t.d)}${trait('Go with the flow','Planned',t.s)}</div>
+    <h2 class="sec-h">So far</h2>
+    <p class="facts"><span><b>${joined}</b> seat${joined===1?'':'s'} saved</span><span><b>${hosted}</b> table${hosted===1?'':'s'} hosted</span><span><b>${pods}</b> pod${pods===1?'':'s'}</span></p>
+    <h2 class="sec-h">Profile</h2>
+    <form class="settings" data-form="profile">
+      <div class="field"><label for="p-name">First name</label><input class="input" id="p-name" name="name" maxlength="24" value="${esc(me.name)}" required></div>
+      <div class="field"><label for="p-city">City</label><select class="select" id="p-city" name="city">${CITIES.map(c => `<option${c===me.city?' selected':''}>${c}</option>`).join('')}</select></div>
+      <button class="btn" type="submit">Save profile</button>
+    </form>
+    <h2 class="sec-h">Safety</h2>
+    <div class="settings">
+      <label class="check"><input type="checkbox" data-change="woman" ${me.woman?'checked':''}><span>I’m a woman<small>Lets you join women-only tables. ID checks for this come at launch.</small></span></label>
+      <label class="check"><input type="checkbox" data-change="womenFirst" ${me.womenFirst?'checked':''}><span>Women-first mode<small>Lists women-only tables first on Discover.</small></span></label>
+      <p class="muted">Only your first name and flavour are ever shown, and only to people seated at your table.</p>
+    </div>
+    ${membershipHtml()}
+    ${paymentsHtml()}
+    ${S.mode === 'live' && S.account ? `<h2 class="sec-h">Account</h2>
+      <div class="settings">
+        <p class="aplan">Signed in with Google</p>
+        <p class="muted">${esc(S.account.email)}${S.account.email ? '. ' : ''}Only you see this. Sign in with the same Google account on any phone or laptop to see your profile, bookings and chats.</p>
+        <button class="btn secondary" data-act="sign-out">Sign out</button>
+      </div>` : ''}
+    <h2 class="sec-h">Suggest a change</h2>
+    <form class="settings" data-form="suggest">
+      <p class="muted">Tell the Flames team what to fix or add. Only the team can read these.</p>
+      <div class="field"><label for="sg-kind">What’s it about?</label>
+        <select class="select" id="sg-kind" name="kind">${SUGGEST_KINDS.map(([k,l]) => `<option value="${k}"${(S.sgDraft && S.sgDraft.kind)===k?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label for="sg-text">Your suggestion</label>
+        <textarea class="textarea" id="sg-text" name="text" maxlength="1000" placeholder="e.g. Let me filter tables by time of day.">${esc((S.sgDraft && S.sgDraft.text) || '')}</textarea></div>
+      <button class="btn" type="submit">Send suggestion</button>
+    </form>
+    <div style="display:grid;gap:8px;margin-top:24px">
+      <button class="btn secondary block" data-act="retake">Retake the flavour quiz</button>
+    </div>`;
+}
+
+/* ---------- tab bar ---------- */
+function renderTabbar(){
+  const bar = $('#tabbar');
+  if (S.mode === 'loading' || S.mode === 'signin' || !myProfile() || S.ob.active || showingPlans()){ bar.classList.add('hidden'); bar.innerHTML=''; return; }
+  bar.classList.remove('hidden');
+  const t = (id, label, icon) => `<button class="tab" data-act="tab" data-tab="${id}" ${S.tab===id?'aria-current="page"':''}>${icon}<span>${label}</span></button>`;
+  bar.innerHTML = t('discover','Discover',ICON.discover) + t('going','Going',ICON.going) + t('plans','Plans',ICON.plans) + t('host','Host',ICON.plus) + t('pods','Pods',ICON.pods) + t('you','You',ICON.you);
+}
+
+/* ---------- modal + toast ---------- */
+function openModal(html){ const m = $('#modal'); m.innerHTML = html; m.classList.add('open'); const b = m.querySelector('button,textarea'); if (b) b.focus(); }
+function closeModal(){ const m = $('#modal'); m.classList.remove('open'); m.innerHTML = ''; }
+function ticketModal(ev){
+  return `<div class="ticket" style="${cvars(ev.flavour)}">
+    <div class="t-top"><span>Seat saved</span><span>Table for ${ev.seats}</span></div>
+    <div class="t-main">
+      <h3>${esc(ev.title)}</h3>
+      <div class="leader"><span>When</span><span>${fmtDate(ev)}, ${fmtTime(ev)}</span></div>
+      <div class="leader"><span>Where</span><span>${esc(ev.area)}</span></div>
+      <div class="leader"><span>Price</span><span>${paidFor(ev) ? fmtINR(payOf(ev).amount) + ' paid'
+        : !(Number(ev.price) > 0) ? 'Free' : isHost(ev) ? 'You\u2019re hosting' : S.pricing && isMember() ? 'Free for members' : fmtPrice(ev) + ' at the table'}</span></div>
+    </div>
+    <div class="t-div"></div>
+    <div class="t-foot">
+      <p class="code-lbl">Door code</p>
+      <p class="code">${doorCode(ev)}</p>
+      <button class="btn block" data-act="pod" data-id="${esc(ev.id)}">Message the table</button>
+      <button class="btn secondary block" data-act="invite" data-id="${esc(ev.id)}">Invite a friend</button>
+      <button class="link" data-act="modal-close" style="justify-self:center">Done</button>
+    </div>
+  </div>`;
+}
+function reserveModal(ev){
+  const fee = feeOf(ev), test = S.pricing && S.pricing.mode === 'test';
+  return `<div class="reserve" role="dialog" aria-modal="true" aria-labelledby="rz-h">
+    <button class="iconbtn r-x" data-act="modal-close" aria-label="Close">${ICON.close}</button>
+    <h3 id="rz-h">Reserve your spot at the table for ${fmtINR(fee)}!</h3>
+    <p class="r-what">${esc(ev.title)}<br>${fmtDate(ev)}, ${fmtTime(ev)} \u00b7 ${esc(ev.area)}</p>
+    <div class="r-lines">
+      <div class="leader"><span>Price, paid now</span><span>${fmtINR(fee)}</span></div>
+    </div>
+    <p class="fine">Pay with UPI, card or netbanking through Razorpay. Flames never sees your card or bank details. If the last seat goes while you\u2019re paying, you get the ${fmtINR(fee)} back automatically.</p>
+    ${hasPlan() ? `<p class="fine">Members book every table free for ${fmtINR(S.pricing.plan.amount)} a month. <button class="link" data-act="membership">See membership</button></p>` : ''}
+    ${test ? '<p class="testnote">Test mode: no real money moves. Pay with the UPI ID <b>success@razorpay</b>.</p>' : ''}
+    <p id="rz-err" class="form-error" role="alert" hidden></p>
+    <button class="btn block" data-act="pay-book" data-id="${esc(ev.id)}">Book \u00b7 ${fmtINR(fee)}</button>
+    <button class="link" data-act="modal-close" style="justify-self:center">Not now</button>
+  </div>`;
+}
+function noticeModal(title, body, ref){
+  return `<div class="reserve" role="dialog" aria-modal="true" aria-labelledby="nm-h">
+    <h3 id="nm-h">${esc(title)}</h3>
+    <p class="r-what">${esc(body)}</p>
+    ${ref ? `<p class="fine">Payment reference: ${esc(ref)}</p>` : ''}
+    <button class="btn block" data-act="modal-close">OK</button>
+  </div>`;
+}
+function leavePaidModal(ev){
+  const p = payOf(ev) || {};
+  return `<div class="reserve" role="dialog" aria-modal="true" aria-labelledby="lp-h">
+    <h3 id="lp-h">Give up your seat?</h3>
+    <p class="r-what">Your ${fmtINR(p.amount)} isn\u2019t refunded automatically. While a seat is open, you can take it back without paying again.</p>
+    <p class="fine">To ask for a refund, write to us from You \u203a Suggest a change.</p>
+    <button class="btn block" data-act="modal-close">Keep my seat</button>
+    <button class="btn secondary block" data-act="leave" data-id="${esc(ev.id)}" data-confirmed="1">Give up my seat</button>
+  </div>`;
+}
+function cancelTableModal(ev){
+  const others = goingUids(ev).filter(u => u !== S.uid).length;
+  return `<div class="reserve" role="dialog" aria-modal="true" aria-labelledby="ct-h">
+    <h3 id="ct-h">Cancel this table?</h3>
+    <p class="r-what">${others ? `${others} ${others === 1 ? 'person is' : 'people are'} seated. They\u2019ll be told in the table chat` : 'Nobody has joined yet'}${S.pricing ? ', and everyone who paid gets a full refund automatically' : ''}. The table comes off Discover. You can\u2019t undo this.</p>
+    <div class="field" style="text-align:left"><label for="ct-note">Message for your guests <span class="req">(optional)</span></label>
+      <textarea class="textarea" id="ct-note" maxlength="200" placeholder="e.g. The venue closed for repairs. Sorry, everyone!"></textarea></div>
+    <p id="ct-err" class="form-error" role="alert" hidden></p>
+    <button class="btn block" data-act="modal-close">Keep the table</button>
+    <button class="btn secondary block" data-act="cancel-table" data-id="${esc(ev.id)}">Cancel table${S.pricing ? ' and refund guests' : ''}</button>
+  </div>`;
+}
+// With payments on, the payment server cancels (it alone can refund). Without payments, the app marks it cancelled itself.
+async function cancelTableFlow(ev, b){
+  const note = String(($('#ct-note') || {}).value || '').trim().slice(0, 200);
+  const err = $('#ct-err');
+  b.disabled = true; b.textContent = 'Cancelling\u2026';
+  let r;
+  if (S.pricing) r = await payApi({action:'cancel-table', tableId:ev.id, note});
+  else {
+    try { await S.store.write([{path:'tables/' + ev.id, data:{cancelled:true, cancelNote:note}, merge:true}]); r = {ok:true, refunded:0}; }
+    catch(e) { r = {error:'write'}; }
+    if (r.ok && goingUids(ev).length > 1) sendMessage(ev.id, ['Your host has cancelled this table.', note].filter(Boolean).join(' ')).catch(() => {});
+  }
+  if (!r || !r.ok) {
+    b.disabled = false; b.textContent = 'Cancel table';
+    if (err) { err.textContent = r && r.error === 'write' ? 'Couldn\u2019t cancel. Check your connection and try again.' : payErr(r || {}); err.hidden = false; }
+    return;
+  }
+  for (const m of [S.extraTables, S.cityTables]) if (m[ev.id]) m[ev.id] = {...m[ev.id], cancelled:true, cancelNote:note};
+  if (!S.extraTables[ev.id] && !S.cityTables[ev.id]) S.extraTables[ev.id] = {...ev, cancelled:true, cancelNote:note};
+  rev++; closeModal(); render(true);
+  toast(r.refunded ? `Table cancelled. ${r.refunded} ${r.refunded === 1 ? 'refund is' : 'refunds are'} on the way.` : 'Table cancelled. Your guests have been told.');
+  if (r.failed) toast(`${r.failed} refund${r.failed === 1 ? '' : 's'} didn\u2019t go through. Issue ${r.failed === 1 ? 'it' : 'them'} from the Razorpay dashboard.`);
+}
+function cancelSubModal(){
+  const until = S.sub && (S.sub.renewsOn || S.sub.activeUntil);
+  return `<div class="reserve" role="dialog" aria-modal="true" aria-labelledby="cs-h">
+    <h3 id="cs-h">Cancel your membership?</h3>
+    <p class="r-what">It won\u2019t renew${until ? `, and you stay a member until ${fmtLong(until)}` : ''}. After that, you pay each table\u2019s price when you book.</p>
+    <button class="btn block" data-act="modal-close">Keep my membership</button>
+    <button class="btn secondary block" data-act="sub-cancel">Cancel membership</button>
+  </div>`;
+}
+function hostedModal(ev){
+  return `<div class="ticket" style="${cvars(ev.flavour)}">
+    <div class="t-top"><span>Table set</span><span>${ev.vis==='private'?'Invite only':'Public'}</span></div>
+    <div class="t-main">
+      <h3>${esc(ev.title)}</h3>
+      <div class="leader"><span>When</span><span>${fmtDate(ev)}, ${fmtTime(ev)}</span></div>
+      <div class="leader"><span>Seats</span><span>${ev.seats}, including yours</span></div>
+    </div>
+    <div class="t-div"></div>
+    <div class="t-foot">
+      <p class="code-lbl">Invite code</p>
+      <p class="code">${esc(ev.code)}</p>
+      <p class="code-lbl" style="margin-bottom:8px">${ev.vis==='private' ? 'Guests join from your invite link, or by entering this code under Plans.' : 'Listed on Discover. The code takes friends straight to it.'}</p>
+      <button class="btn block" data-act="invite" data-id="${esc(ev.id)}">${ICON.share} Copy invite message</button>
+      <button class="btn secondary block" data-act="open" data-id="${esc(ev.id)}">View my table</button>
+      <button class="link" data-act="modal-close" style="justify-self:center">Done</button>
+    </div>
+  </div>`;
+}
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+function inviteLink(ev){
+  if (!/^https?:$/.test(location.protocol)) return '';
+  return location.origin + location.pathname + '#invite-' + String(ev.code).toLowerCase();
+}
+function inviteText(ev){
+  const me = myProfile() || {};
+  const link = inviteLink(ev);
+  return `${me.name || 'A friend'} saved you a seat: “${ev.title}” on ${fmtDate(ev)} at ${fmtTime(ev)}, ${ev.area}, ${ev.city}. ` +
+    (link ? `Join here: ${link} (invite code ${ev.code})` : `Open Flames and enter invite code ${ev.code} under Plans to join.`);
+}
+async function copyInvite(ev){
+  const txt = inviteText(ev);
+  try { await navigator.clipboard.writeText(txt); toast('Invite copied.'); }
+  catch(e){
+    openModal(`<div class="ticket" style="${cvars(ev.flavour)}"><div class="t-top"><span>Invite a friend</span><span>${esc(ev.code)}</span></div>
+      <div class="t-main"><label for="copy-ta" class="code-lbl" style="text-align:left">Copy this message and send it:</label>
+      <textarea id="copy-ta" class="copybox" readonly>${esc(txt)}</textarea></div>
+      <div class="t-foot"><button class="btn block" data-act="modal-close">Done</button></div></div>`);
+    const ta = $('#copy-ta'); if (ta) { ta.focus(); ta.select(); }
+  }
+}
+
+/* =========================================================
+   Navigation & hash
+   ========================================================= */
+function openEvent(id){
+  const ev = findEvent(id); if (!ev) return;
+  closeModal();
+  S.openEvent = id;
+  watchSeats(id); ensureMembers([...seatDoc(id).uids, ev.hostUid]);
+  try { history.replaceState(null, '', '#' + (ev.vis === 'private' ? 'invite-' + String(ev.code).toLowerCase() : 'table-' + String(ev.id).toLowerCase())); } catch(e) {}
+  renderSheet();
+  $('#sheet').scrollTop = 0;
+  const b = $('#sheet .iconbtn'); if (b) b.focus({preventScroll:true});
+}
+function closeSheet(){
+  S.openEvent = null;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
+  renderSheet();
+}
+async function handleHash(){
+  const h = decodeURIComponent((location.hash || '').slice(1));
+  if (!h) return;
+  if (!myProfile() || S.ob.active || S.mode === 'loading' || (showingPlans() && !S.showPlans)) { S.pendingHash = h; return; }
+  if (S.hashBusy) return;
+  let ev = null;
+  if (h.startsWith('invite-')) {
+    S.hashBusy = true;
+    try { ev = await lookupCode(h.slice(7)); } finally { S.hashBusy = false; }
+    if (ev) S.unlocked.add(String(ev.code).toUpperCase());
+    else if (S.mode === 'live') { S.pendingHash = null; toast('That invite link doesn\u2019t match a table. Check it with whoever sent it.'); return; }
+  } else if (h.startsWith('table-')) { const id = h.slice(6); ev = allEvents().find(e => String(e.id).toLowerCase() === id); }
+  if (ev) { S.pendingHash = null; openEvent(ev.id); }
+  else S.pendingHash = h;
+}
+
+/* =========================================================
+   Actions
+   ========================================================= */
+const ACT = {
+  'tab': b => { S.tab = b.dataset.tab; S.openPod = null; S.goingOpen = null; unwatch('msgs:'); closeModal(); if (S.openEvent) closeSheet(); render(true); $('#view').focus({preventScroll:true}); },
+  'filter': b => { S.filter = b.dataset.f; render(true); },
+  'open': b => openEvent(b.dataset.id),
+  'close-sheet': () => closeSheet(),
+  'modal-close': () => closeModal(),
+  'invite': b => { const ev = findEvent(b.dataset.id); if (ev) copyInvite(ev); },
+  'seat': async b => {
+    const ev = findEvent(b.dataset.id); if (!ev) return;
+    const me = myProfile();
+    if (ev.cancelled) { toast('The host cancelled this table.'); return; }
+    if (ev.women && !me.woman) { toast('This is a women-only table.'); return; }
+    const waitlist = seatsLeft(ev) <= 0;
+    if (!waitlist && feeOf(ev)) { openReserve(ev); return; }
+    b.disabled = true; b.textContent = waitlist ? 'Joining the waitlist\u2026' : 'Saving your seat\u2026';
+    const r = await joinTable(ev, waitlist);
+    render(true);
+    if (r === 'ok' && waitlist) toast('You\u2019re on the waitlist.');
+    else if (r === 'ok') openModal(ticketModal(findEvent(ev.id) || ev));
+    else if (r === 'full') toast('Someone just took the last seat. You can join the waitlist instead.');
+  },
+  'pay-book': b => { const ev = findEvent(b.dataset.id); if (ev) payForSeat(ev, b); },
+  'edit-table': b => {
+    const ev = findEvent(b.dataset.id); if (!ev || !isHost(ev) || ev.cancelled) return;
+    S.draft = draftFromTable(ev); if (S.openEvent) closeSheet(); S.openPod = null; S.tab = 'host'; render(true); $('#view').scrollTop = 0;
+  },
+  'cancel-table-ask': b => { const ev = findEvent(b.dataset.id); if (ev && isHost(ev) && !ev.cancelled) openModal(cancelTableModal(ev)); },
+  'cancel-table': b => { const ev = findEvent(b.dataset.id); if (ev && isHost(ev)) cancelTableFlow(ev, b); },
+  'edit-cancel': b => { S.draft = null; S.tab = 'plans'; render(true); if (b.dataset.id) openEvent(b.dataset.id); },
+  'google': b => signInWithGoogle(b),
+  'sign-out': () => signOutOfFlames(),
+  'copy-link': async () => { try { await navigator.clipboard.writeText(location.href); toast('Link copied. Paste it into Chrome or Safari.'); } catch(e) { toast(location.href); } },
+  'membership': () => { closeModal(); if (S.openEvent) closeSheet(); S.showPlans = true; render(true); $('#view').scrollTop = 0; },
+  'plans-close': () => { S.showPlans = false; render(true); },
+  'subscribe': b => subscribeFlow(b),
+  'skip-plan': () => { const me = myProfile(); S.showPlans = false; if (me.planChoice !== 'skip') setMe({...me, planChoice:'skip', planChoiceAt:Date.now()}); render(true); handleHash(); },
+  'sub-cancel-ask': () => openModal(cancelSubModal()),
+  'sub-cancel': b => cancelMembership(b),
+  'leave': async b => {
+    const ev = findEvent(b.dataset.id); if (!ev) return;
+    if (paidFor(ev) && myStatus(ev) === 'going' && !b.dataset.confirmed) { openModal(leavePaidModal(ev)); return; }
+    if (b.dataset.confirmed) closeModal();
+    b.disabled = true;
+    const r = await leaveTable(ev);
+    if (S.goingOpen === ev.id) S.goingOpen = null;
+    render(true);
+    if (r === 'left') toast('Seat released. You can still read the table chat, but not post in it.');
+    else if (r === 'unwaited') toast('You\u2019ve left the waitlist.');
+  },
+  'pod': b => { closeModal(); if (S.openEvent) closeSheet(); unwatch('msgs:'); S.tab = 'pods'; S.openPod = b.dataset.id; watchSeats(S.openPod); watchMessages(S.openPod); render(true); const i = $('#msg-in'); if (i) i.focus({preventScroll:true}); },
+  'pod-back': () => { unwatch('msgs:'); S.openPod = null; render(true); },
+  'going-open': b => { closeModal(); if (S.openEvent) closeSheet(); S.tab = 'going'; S.goingOpen = b.dataset.id; S.openPod = null; watchCheckins(S.goingOpen); render(true); $('#view').scrollTop = 0; },
+  'going-back': () => { S.goingOpen = null; render(true); },
+  'going-cancel': b => {
+    const ev = findEvent(b.dataset.id); if (!ev) return;
+    if (isHost(ev)) { ACT['cancel-table-ask'](b); return; }
+    openModal(paidFor(ev) ? leavePaidModal(ev) : cancelSeatModal(ev));
+  },
+  'check-in': async b => {
+    const ev = findEvent(b.dataset.id); if (!ev || S.ciBusy) return;
+    const id = ev.id;
+    const say = (kind, text) => { S.ci[id] = {kind, text}; render(true); };
+    if (checkPhase(ev) !== 'open') { say('warn', 'Check-in opens 30 minutes before the table starts.'); return; }
+    if (myCheckin(ev)) return;
+    if (!('geolocation' in navigator)) { say('warn', 'This browser can’t share your location, so Flames can’t check you in. Try Chrome or Safari.'); return; }
+    S.ciBusy = id; say('busy', 'Checking where you are…');
+    let pos;
+    try { pos = await getPosition(); }
+    catch(e) { S.ciBusy = null; say('warn', GEO_ERR[e && e.code] || GEO_ERR[2]); return; }
+    S.ci[id] = {kind:'busy', text:'Matching it to the venue…'}; render(true);
+    const spot = await venueSpot(ev);
+    if (!spot || spot.error) {
+      S.ciBusy = null;
+      say('warn', spot ? 'Couldn’t reach the map service to find the venue. Check your connection and try again.' : 'We couldn’t find this venue on the map, so we can’t confirm you’re there. Ask your host to pin the venue location.');
+      return;
+    }
+    const here = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+    const d = distM(here, spot), slack = Math.min(Number(pos.coords.accuracy) || 0, 250);
+    if (d > spot.radius + slack) {
+      S.ciBusy = null;
+      say('far', `You’re about ${fmtDist(d)} from ${spot.how === 'area' ? ev.area : 'the venue'}. Check in when you get there.`);
+      return;
+    }
+    try {
+      await S.store.write([{path:`checkins/${id}/people/${S.uid}`, data:{uid:S.uid, at:S.store.NOW, dist:Math.round(d), how:spot.how}}]);
+    } catch(e) { S.ciBusy = null; reportWriteError(e); say('warn', 'Couldn’t save your check-in. Try again.'); return; }
+    S.checkins[id] = {...(S.checkins[id] || {}), [S.uid]:{uid:S.uid, at:Date.now(), dist:Math.round(d), how:spot.how}};
+    S.ciBusy = null; S.ci[id] = null; S.ice[id] = 0;
+    watchCheckins(id, true);
+    render(true);
+    toast('You’re checked in. Ice breakers are unlocked.');
+  },
+  'ice-next': b => { const id = b.dataset.id; S.ice[id] = (S.ice[id] || 0) + 1; render(true); },
+  'ice-prev': b => { const id = b.dataset.id; S.ice[id] = (S.ice[id] || 0) - 1; render(true); },
+  'geo-find': async () => {
+    const D = S.draft || {};
+    const q = [D.venue, D.area, D.city].map(x => String(x || '').trim()).filter(Boolean);
+    if (!String(D.venue || '').trim() && !String(D.area || '').trim()) { S.geoFind = {err:'Type the venue name or neighbourhood first, then tap Find the venue.'}; render(true); return; }
+    S.geoFind = {busy:true}; render(true);
+    let rows = await geocode(q.join(', '));
+    if (rows && !rows.length && D.venue) rows = await geocode([D.venue, D.city].filter(Boolean).join(', '));
+    S.geoFind = rows === null ? {err:'Couldn’t reach the map service. Check your connection and try again.'}
+      : rows.length ? {rows} : {err:'No match on the map. Try a simpler venue name, or tap Use where I am when you’re at the venue.'};
+    render(true);
+  },
+  'geo-pick': b => {
+    const r = S.geoFind && S.geoFind.rows && S.geoFind.rows[Number(b.dataset.i)]; if (!r || !S.draft) return;
+    S.draft.geo = {lat:Number(r.lat.toFixed(6)), lng:Number(r.lng.toFixed(6)), label:r.label.slice(0, 80)};
+    S.geoFind = null; render(true); toast('Venue pinned.');
+  },
+  'geo-here': async () => {
+    if (!S.draft) return;
+    if (!('geolocation' in navigator)) { S.geoFind = {err:'This browser can’t share your location.'}; render(true); return; }
+    S.geoFind = {busy:true}; render(true);
+    try {
+      const p = await getPosition();
+      S.draft.geo = {lat:Number(p.coords.latitude.toFixed(6)), lng:Number(p.coords.longitude.toFixed(6)), label:`Where you were when you pinned it (within ${Math.max(5, Math.round(p.coords.accuracy || 0))} m)`};
+      S.geoFind = null; toast('Venue pinned to where you are.');
+    } catch(e) { S.geoFind = {err:GEO_ERR[e && e.code] || GEO_ERR[2]}; }
+    render(true);
+  },
+  'geo-clear': () => { if (S.draft) S.draft.geo = null; S.geoFind = null; render(true); },
+  'pick-tab': b => { S.pickTab = b.dataset.t; render(true); },
+  'pick-cat': b => { S.pickCat = b.dataset.c; render(true); },
+  'pick-activity': b => {
+    const mine = !!b.dataset.mine;
+    const a = mine ? S.myActs.find(x => x.id === b.dataset.id) : allActivities().find(x => x.id === b.dataset.id);
+    if (!a) return;
+    const keep = S.draft || {}, next = draftFromActivity(a, mine);
+    for (const k of ['date','city','area','venue','geo','pricing','price','vis','women']) if (keep[k] !== undefined && keep[k] !== '') next[k] = keep[k];
+    S.draft = next; render(true); $('#view').scrollTop = 0;
+  },
+  'build-own': () => { const keep = S.draft || {}; S.draft = {...defaultDraft(), ...Object.fromEntries(['date','time','city','area','venue','geo','pricing','price','vis','women'].filter(k => keep[k] !== undefined && keep[k] !== '').map(k => [k, keep[k]])), step:'form', actName:'Your own plan', plan:[{what:'', mins:'60', where:''}], saveMine:true}; render(true); $('#view').scrollTop = 0; const i = $('#p-what-0'); if (i) i.focus(); },
+  'change-activity': () => { if (S.draft) S.draft.step = 'pick'; render(true); $('#view').scrollTop = 0; },
+  'part-add': b => {
+    const D = S.draft; if (!D || D.plan.length >= 4) return;
+    const q = (QUICK_PARTS.find(x => x[0] === b.dataset.k) || QUICK_PARTS[5])[2];
+    D.plan.push({what:q.what, mins:String(q.mins), where:q.where}); render(true);
+    const i = $('#p-what-' + (D.plan.length - 1)); if (i && !q.what) i.focus();
+  },
+  'part-del': b => { const D = S.draft; if (!D || D.plan.length <= 1) return; D.plan.splice(Number(b.dataset.i), 1); render(true); },
+  'my-act-del': async b => {
+    const items = {}; for (const a of S.myActs) if (a.id !== b.dataset.id) { const {id, ...rest} = a; items[id] = rest; }
+    S.myActs = S.myActs.filter(a => a.id !== b.dataset.id); render(true);
+    try { await S.store.write([{path:'myactivities/' + S.uid, data:{items}}]); toast('Removed from My plans.'); } catch(e) { reportWriteError(e); }
+  },
+  'rematch': b => {
+    const ev = findEvent(b.dataset.id); if (!ev) return;
+    const a = {id:ev.activityId || '', name:ev.title, tagline:'', kind:ev.kind, seats:ev.seats, vibe:ev.vibe, parts:planOf(ev),
+      included:listOf(ev, 'included'), bring:listOf(ev, 'bring'), prompts:listOf(ev, 'prompts')};
+    const d = draftFromActivity(a, false);
+    d.actName = 'Round two: ' + ev.title; d.activityId = ev.activityId || ''; if (!d.plan.length) d.plan = [{what:'', mins:'60', where:''}];
+    S.draft = {...d, title:('Round two: ' + ev.title).slice(0,60), time:ev.time || d.time, kind:ev.kind, city:ev.city, area:ev.area, vis:'private',
+      seats:String(Math.max(4, Math.min(12, (Number(ev.seats)||6)))), e:String(Math.round((ev.vibe?.e ?? .5)*100)), d:String(Math.round((ev.vibe?.d ?? .5)*100)), s:String(Math.round((ev.vibe?.s ?? .5)*100)),
+      desc:`Same pod, new plan. Everyone from ${ev.title} gets first dibs.`};
+    S.tab = 'host'; S.openPod = null; render(true);
+    toast('Drafted an invite-only table for this pod.');
+  },
+  'retake': () => { const me = myProfile(); S.ob = {step:2, name:me.name, city:me.city, answers:[], active:true}; S.tab='discover'; render(true); },
+  'ob-next': () => { S.ob.step = 1; render(true); },
+  'ob-back': () => { S.ob.step = Math.max(1, S.ob.step - 1); render(true); },
+  'ob-retake': () => { S.ob.step = 2; S.ob.answers = []; render(true); },
+  'ob-answer': b => {
+    const qi = S.ob.step - 2; S.ob.answers[qi] = Number(b.dataset.i);
+    b.setAttribute('aria-pressed','true');
+    setTimeout(() => { S.ob.step++; render(true); }, 180);
+  },
+  'ob-finish': () => {
+    const o = S.ob, t = traitsFrom(o.answers), k = flavourOf(t);
+    const prev = myProfile() || {};
+    setMe({name:o.name, city:o.city, t, flav:k, woman:!!prev.woman, womenFirst:!!prev.womenFirst, at:Date.now(), ...(prev.planChoice ? {planChoice:prev.planChoice} : {})});
+    S.ob = {step:0, name:'', city:o.city, answers:[]};
+    S.tab = 'discover'; render(true); handleHash();
+  },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const fn = ACT[b.dataset.act]; if (!fn) return;
+  e.preventDefault(); fn(b, e);
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-change]'); if (!el) return;
+  const me = myProfile(); if (!me) return;
+  const k = el.dataset.change;
+  if (k === 'city') { setMe({...me, city:el.value}); S.filter = 'all'; render(true); }
+  if (k === 'woman') { setMe({...me, woman:el.checked}); render(true); }
+  if (k === 'womenFirst') { setMe({...me, womenFirst:el.checked}); render(true); }
+});
+document.addEventListener('input', e => {
+  const form = e.target.closest('form[data-form="host"]'); if (!form) return;
+  const el = e.target; if (!el.name) return;
+  S.draft = S.draft || defaultDraft();
+  const pm = /^p-(what|where|mins)-(\d)$/.exec(el.name);
+  if (pm) { const i = Number(pm[2]); S.draft.plan[i] = S.draft.plan[i] || {what:'', mins:'60', where:''}; S.draft.plan[i][pm[1]] = el.value; return; }
+  S.draft[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+  if (el.name === 'seats') { const o = $('#h-seats-out'); if (o) o.textContent = el.value; }
+  if (el.name === 'pricing') { const p = $('#h-price'); if (p) p.hidden = el.value !== 'paid'; }
+});
+document.addEventListener('input', e => {
+  const f = e.target.closest && e.target.closest('form[data-form="suggest"]'); if (!f) return;
+  S.sgDraft = {kind: f.elements.kind.value, text: f.elements.text.value};
+});
+document.addEventListener('focusout', () => setTimeout(() => { if (S.viewDirty && !isTyping()) renderView(); }, 0));
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('#modal').classList.contains('open')) closeModal();
+  else if (S.openEvent) closeSheet();
+});
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function markFieldError(id, msg){
+  const el = document.getElementById(id); if (!el) return;
+  el.setAttribute('aria-invalid', 'true');
+  const field = el.closest('.field') || el.parentElement;
+  const note = document.createElement('small');
+  note.className = 'err'; note.id = id + '-err'; note.textContent = msg;
+  field.appendChild(note);
+  el.setAttribute('aria-describedby', note.id);
+}
+function clearFieldErrors(root){
+  root.querySelectorAll('[aria-invalid="true"]').forEach(el => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+  root.querySelectorAll('.field .err').forEach(n => n.remove());
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el && el.getAttribute && el.getAttribute('aria-invalid') === 'true') {
+    el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby');
+    const n = document.getElementById(el.id + '-err'); if (n) n.remove();
+  }
+});
+document.addEventListener('submit', e => {
+  const form = e.target; const kind = form.dataset.form; if (!kind) return;
+  e.preventDefault();
+  const fd = new FormData(form);
+  if (kind === 'ob-name'){
+    const name = String(fd.get('name')||'').trim();
+    if (!name) { const i = $('#ob-name'); i.focus(); i.setAttribute('aria-invalid','true'); toast('Add your first name to continue.'); return; }
+    S.ob.name = name.split(/\s+/)[0].slice(0,24); S.ob.city = String(fd.get('city')||'Bengaluru'); S.ob.step = 2; render(true); return;
+  }
+  if (kind === 'code'){
+    const c = String(fd.get('code')||'').trim().toUpperCase();
+    if (!c) { toast('Enter an invite code.'); return; }
+    lookupCode(c).then(ev => {
+      if (!ev) { toast(`No table found for ${c}. Check the code with whoever sent it.`); return; }
+      S.unlocked.add(String(ev.code).toUpperCase()); form.reset(); render(true); openEvent(ev.id);
+    });
+    return;
+  }
+  if (kind === 'msg'){
+    const pev = findEvent(S.openPod);
+    if (!pev || !canPost(pev)) { toast('You gave up your seat, so you can\u2019t post in this chat.'); render(true); return; }
+    const t = String(fd.get('msg')||'').trim(); if (!t || !S.openPod) return;
+    if (S.lastMsgAt && Date.now() - S.lastMsgAt < 2000) { toast('Slow down a little. You can send another message in a moment.'); return; }
+    sendMessage(S.openPod, t).then(r => {
+      if (r === 'refused') toast('That message wasn\u2019t sent. Only people with a seat can post, with a couple of seconds between messages.');
+    });
+    form.reset(); $('#msg-in').focus(); return;
+  }
+  if (kind === 'suggest'){
+    const text = String(fd.get('text')||'').trim();
+    const sk = String(fd.get('kind')||'other');
+    if (!text) { toast('Write your suggestion first.'); const t = $('#sg-text'); if (t) t.focus(); return; }
+    if (S.lastSuggestAt && Date.now() - S.lastSuggestAt < 20000) { toast('Sent a moment ago. Wait a few seconds before sending another.'); return; }
+    if (S.mode !== 'live') { toast('Flames isn\u2019t connected right now, so suggestions can\u2019t be sent. Reload and try again.'); return; }
+    const me = myProfile() || {};
+    const now = new Date();
+    const data = {text:text.slice(0,1000), kind:sk, name:me.name || '', city:me.city || '', uid:S.uid, at:now.getTime(),
+      sent:now.toLocaleString('en-IN', {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'})};
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
+    const done = msg => { S.sgDraft = null; S.lastSuggestAt = Date.now(); toast(msg); render(true); };
+    Promise.race([
+      S.store.write([{path:'suggestions/' + S.uid + '_' + now.getTime(), data}, {path:'limits/' + S.uid, data:{lastSuggestAt:S.store.NOW}, merge:true}]).then(() => 'sent'),
+      new Promise(r => setTimeout(() => r('queued'), 10000)),
+    ]).then(r => done(r === 'sent' ? 'Thanks. Your suggestion was sent to the Flames team.' : 'Saved. It will send when your connection is back.'))
+      .catch(e => {
+        btn.disabled = false; btn.textContent = 'Send suggestion';
+        console.warn('Flames: suggestion refused. Check that the suggestions rule from firestore.rules is published.', e);
+        toast('Couldn’t send that. Try again later.');
+      });
+    return;
+  }
+  if (kind === 'profile'){
+    const me = myProfile(); const name = String(fd.get('name')||'').trim().split(/\s+/)[0].slice(0,24);
+    if (!name) { toast('Your first name can’t be empty.'); return; }
+    setMe({...me, name, city:String(fd.get('city')||me.city)}); render(true); toast('Profile saved.'); return;
+  }
+  if (kind === 'host'){
+    const D = {...(S.draft||defaultDraft())};
+    for (const [k,v] of fd.entries()) D[k] = v;
+    D.women = !!fd.get('women');
+    const err = [];
+    const plan = (S.draft.plan || []).map(p => ({what:String(p.what || '').trim().slice(0, 60), where:String(p.where || '').trim().slice(0, 60), mins:Math.max(15, Math.min(240, Number(p.mins) || 60))})).filter(p => p.what).slice(0, 4);
+    const lines = (t, n) => String(t || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, n).map(x => x.slice(0, 120));
+    if (!plan.length) err.push(['p-what-0', 'Add at least one part to the plan.']);
+    if (!String(D.title).trim()) err.push(['h-title', 'Give your table a name.']);
+    if (!String(D.area).trim()) err.push(['h-area', 'Add the neighbourhood.']);
+    const editing = S.draft.editId ? findEvent(S.draft.editId) : null;
+    const whenChanged = !editing || editing.date !== D.date || editing.time !== D.time;
+    if (!D.date || !D.time) err.push(['h-date', 'Pick a date and time.']);
+    else if (whenChanged && evDate({date:D.date,time:D.time}).getTime() < Date.now()) err.push(['h-time', 'That time has already passed. Pick a time in the future.']);
+    if (editing && Number(D.seats) < seatsTaken(editing)) err.push(['h-seats', `${seatsTaken(editing)} people are already seated. Keep at least ${seatsTaken(editing)} seats.`]);
+    const price = D.pricing === 'paid' ? Math.round(Number(String(D.price).replace(/[^\d]/g,''))) : 0;
+    if (D.pricing === 'paid' && !(price > 0)) err.push(['h-price', 'Add a price per person, or make it free.']);
+    clearFieldErrors(form);
+    const box = $('#h-err');
+    if (err.length) {
+      for (const [id, msg] of err) markFieldError(id, msg);
+      box.textContent = err.length === 1 ? `${editing ? 'Not saved' : 'Not set yet'}: ${err[0][1]}` : `${editing ? 'Not saved' : 'Not set yet'}. Fix the ${err.length} highlighted fields above.`;
+      box.hidden = false;
+      toast(err[0][1]);
+      const first = document.getElementById(err[0][0]); if (first) first.focus();
+      return;
+    }
+    box.hidden = true;
+    const vibe = {e:Number(D.e)/100, d:Number(D.d)/100, s:Number(D.s)/100};
+    const ev = {
+      id:'t' + rnd(9), title:String(D.title).trim().slice(0,60), kind:D.kind, city:D.city, area:String(D.area).trim().slice(0,40),
+      venue:String(D.venue||'').trim().slice(0,80), date:D.date, time:D.time, seats:Math.max(4, Math.min(12, Number(D.seats)||6)), taken:0, takenFlavours:[],
+      price, women:D.women, vis:D.vis === 'private' ? 'private' : 'public', vibe, flavour:flavourOf(vibe), verified:false,
+      desc:String(D.desc||'').trim().slice(0,400),
+      activityId:S.draft.activityId || '', plan, included:lines(D.included, 8), bring:lines(D.bring, 8), prompts:lines(D.prompts, 6),
+    };
+    const pin = S.draft.geo;
+    if (pin && isFinite(pin.lat) && isFinite(pin.lng)) ev.geo = {lat:Number(pin.lat), lng:Number(pin.lng), label:String(pin.label || '').slice(0, 80)};
+    if (editing) {
+      const changes = {title:ev.title, kind:ev.kind, city:ev.city, area:ev.area, venue:ev.venue, date:ev.date, time:ev.time, seats:ev.seats,
+        price:ev.price, women:ev.women, vis:ev.vis, vibe:ev.vibe, flavour:ev.flavour, desc:ev.desc, activityId:ev.activityId, plan:ev.plan,
+        included:ev.included, bring:ev.bring, prompts:ev.prompts, geo:ev.geo || null};
+      const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Saving\u2026';
+      updateTable(editing, changes).then(ok => {
+        btn.disabled = false; btn.textContent = 'Save changes';
+        if (!ok) return;
+        S.draft = null; S.geoFind = null; S.tab = 'plans'; render(true); openEvent(editing.id);
+        toast('Table updated.');
+      });
+      return;
+    }
+    const saveMine = !!fd.get('saveMine');
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Setting the table\u2026';
+    createTable(ev).then(r => {
+      btn.disabled = false; btn.textContent = 'Set the table';
+      if (!r.ok) {
+        if (r.reason === 'slow') { box.textContent = 'You set a table a few minutes ago. Wait a little before setting another.'; box.hidden = false; toast(box.textContent); }
+        return;
+      }
+      if (saveMine) saveMyPlan(ev, S.draft);
+      S.draft = null; S.geoFind = null; S.tab = 'plans'; render(true);
+      openModal(hostedModal(findEvent(ev.id) || {...ev, code:r.code}));
+      toast('Table set. Share the invite so people can join.');
+    });
+  }
+});
+window.addEventListener('hashchange', handleHash);
+
+/* =========================================================
+   Boot
+   ========================================================= */
+async function startWith(store, mode){
+  S.store = store; S.uid = store.uid;
+  watch('curated', {col:'curated'}, rows => { S.curated = rows.map(r => ({...r.data, id:r.id})).filter(e => e.title); syncSeats(); syncMyTables(); });
+  watch('activities', {col:'activities'}, rows => { S.libActs = rows.map(r => ({...r.data, id:r.id})).filter(a => a.name && Array.isArray(a.parts) && a.parts.length); });
+  watch('myacts', {doc:'myactivities/' + S.uid}, d => { S.myActs = Object.entries((d.data && d.data.items) || {}).map(([id, a]) => ({...a, id})).filter(a => a.name).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)); });
+  watch('pricing', {doc:'config/pricing'}, d => { S.pricing = d.exists && d.data && d.data.keyId ? d.data : null; });
+  watch('sub', {doc:'subscriptions/' + S.uid}, d => { S.sub = d.exists ? d.data : null; refreshMembership(); });
+  watch('payments', {col:'payments', where:['uid', '==', S.uid]}, rows => { S.payments = Object.fromEntries(rows.map(r => [r.data.tableId, {...r.data, id:r.id}]).filter(([k]) => k)); });
+  watch('rsvp', {doc:'rsvps/' + S.uid}, d => { S.rsvp = (d.exists && d.data) || {events:{}}; S.rsvp.events = S.rsvp.events || {}; syncMyTables(); });
+  watch('m:' + S.uid, {doc:'members/' + S.uid}, d => { if (d.exists) S.members[S.uid] = d.data; else delete S.members[S.uid]; S.meLoaded = true; syncCity(); });
+  const t0 = Date.now();
+  while (!S.meLoaded && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 60));
+  if (!S.meLoaded) S.note = 'Can\u2019t reach saved tables yet. What you see may be out of date.';
+  S.mode = mode;
+  render(true); handleHash();
+  pingPayments();
+}
+async function start(){
+  render(true);
+  const cfg = window.FLAMES_FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey || !cfg.projectId) { S.previewReason = 'setup'; startWith(localStore(), 'preview'); return; }
+  let fb = null;
+  try {
+    fb = await Promise.race([firebaseInit(cfg), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000))]);
+  } catch (e) {
+    console.warn('Flames: could not connect to Firebase.', e);
+  }
+  if (!fb) { S.previewReason = 'offline'; startWith(localStore(), 'preview'); return; }
+  S.fb = fb;
+  if (fb.user && !fb.user.isAnonymous) { S.account = {email:fb.user.email || '', name:fb.user.displayName || ''}; startWith(firebaseStore(fb, fb.user), 'live'); return; }
+  S.guest = !!fb.user;     // used Flames as a guest before sign-in was required
+  S.mode = 'signin'; render(true);
+}
+// Google sign-in. A guest's account is linked to Google, so everything they did stays theirs.
+const SIGNIN_ERR = {
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.',
+  'auth/operation-not-allowed': 'Google sign-in isn\u2019t switched on for Flames yet. (Firebase \u203a Authentication \u203a Sign-in method \u203a Google)',
+  'auth/unauthorized-domain': 'This address can\u2019t sign in yet. (Firebase \u203a Authentication \u203a Settings \u203a Authorized domains)',
+  'auth/network-request-failed': 'Can\u2019t reach Google. Check your connection and try again.',
+  'auth/web-storage-unsupported': 'This browser blocks sign-in. Open Flames in Chrome or Safari.',
+  'auth/operation-not-supported-in-this-environment': 'This browser blocks sign-in. Open Flames in Chrome or Safari.',
+  'auth/user-disabled': 'This account has been turned off. Write to the Flames team if you think that\u2019s a mistake.',
+};
+async function signInWithGoogle(b){
+  const {auth, authMod} = S.fb, err = $('#si-err');
+  const showErr = t => { if (err) { err.textContent = t; err.hidden = false; } };
+  const provider = new authMod.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:'select_account'});
+  b.disabled = true; b.textContent = 'Opening Google\u2026'; if (err) err.hidden = true;
+  let user = null;
+  try {
+    const cur = auth.currentUser;
+    if (cur && cur.isAnonymous) {
+      try { user = (await authMod.linkWithPopup(cur, provider)).user; }
+      catch (e) {
+        if (!(e && e.code === 'auth/credential-already-in-use')) throw e;
+        // This Google account already has a Flames profile (from another phone, say): load that one.
+        user = (await authMod.signInWithCredential(auth, authMod.GoogleAuthProvider.credentialFromError(e))).user;
+        S.note = 'Welcome back. We loaded the profile saved to your Google account.';
+      }
+    } else user = (await authMod.signInWithPopup(auth, provider)).user;
+    await user.getIdToken(true);     // so the database sees the Google sign-in straight away
+  } catch (e) {
+    if (b.isConnected) { b.disabled = false; b.textContent = 'Continue with Google'; }
+    const code = (e && e.code) || '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+    console.warn('Flames: sign-in failed.', e);
+    showErr(SIGNIN_ERR[code] || 'Couldn\u2019t sign you in. Check your connection and try again.');
+    return;
+  }
+  S.account = {email:user.email || '', name:user.displayName || ''};
+  const first = (user.displayName || '').trim().split(/\s+/)[0].slice(0, 24);
+  S.ob = {...S.ob, step:1, name:S.ob.name || first};
+  S.mode = 'loading'; render(true);
+  startWith(firebaseStore(S.fb, user), 'live');
+}
+async function signOutOfFlames(){
+  try { await S.fb.authMod.signOut(S.fb.auth); } catch(e) {}
+  history.replaceState(null, '', location.pathname); location.reload();
+}
+start();
+})();
+</script>
+</body>
+</html>

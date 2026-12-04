@@ -1,0 +1,4 @@
+# Tells Netlify where the app is and where the payment function lives.
+[build]
+  publish = "."
+  functions = "netlify/functions"

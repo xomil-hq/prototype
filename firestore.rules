@@ -1,0 +1,266 @@
+rules_version = '2';
+
+// Flames security rules.
+// Paste this whole file into Firebase console > Databases & Storage > Firestore > Rules tab, then select Publish.
+//
+// What these rules guarantee, whatever anyone does to the app:
+//  - Only people signed in with a real account (Google) can use the database; guest sessions get nothing.
+//  - People can only change their own profile, bookings and seat, and only the host can edit a table.
+//  - A table can never seat more people than it has seats (no double-booked last seat).
+//  - An invite code can only ever belong to one table.
+//  - Only people with a seat can post in a table's chat; people who gave up their seat can still read it.
+//  - Speed bumps: one message every 2 seconds, one new table every 5 minutes, one suggestion every 20 seconds.
+//  - Messages carry the database's own clock, so they always sort in the right order.
+//  - Suggestions can be sent from the app but only read by you, in the console.
+//  - Once payments are on, a seat at a paid table needs a membership, a payment or being the host. Only the payment server records payments.
+//  - Cancelled tables take no new seats and can't be edited. With payments on, only the payment server can cancel (it refunds everyone who paid).
+//  - Only people seated at a table (or its host) can check in there, once each, stamped with the database's clock.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with a real account (Google). Guest (anonymous) sessions from older versions can't read or write anything.
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function me() { return request.auth.uid; }
+    function isSelf(uid) { return signedIn() && me() == uid; }
+    function docPath(col, id) { return /databases/$(database)/documents/$(col)/$(id); }
+    // True once the payment server is set up (it writes config/pricing).
+    function paymentsOn() { return exists(docPath('config', 'pricing')); }
+
+    // ---------- Speed bumps ----------
+    // limits/{uid} remembers when each person last posted, set a table or sent a suggestion.
+    // A time may only be set to "now", and only once enough seconds have passed since the last one.
+    function bumpOk(field, secs) {
+      return !(field in request.resource.data)
+        || (resource != null && field in resource.data && request.resource.data[field] == resource.data[field])
+        || (request.resource.data[field] == request.time
+            && (resource == null || !(field in resource.data)
+                || request.time > resource.data[field] + duration.value(secs, 's')));
+    }
+    // True when this same write also moves my speed-bump time for `field` to now.
+    function bumped(field) {
+      return getAfter(docPath('limits', me())).data.get(field, null) == request.time;
+    }
+    match /limits/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['lastMsgAt', 'lastTableAt', 'lastSuggestAt'])
+        && bumpOk('lastMsgAt', 2)
+        && bumpOk('lastTableAt', 300)
+        && bumpOk('lastSuggestAt', 20);
+    }
+
+    // ---------- Profiles and bookings ----------
+    match /members/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isSelf(uid)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 24;
+      allow delete: if isSelf(uid);
+    }
+    // Each person's own list of seats, waitlist spots and seats they gave up. Private to them.
+    match /rsvps/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid) && request.resource.data.events is map;
+      allow delete: if isSelf(uid);
+    }
+
+    // ---------- Activity plans ----------
+    // The library hosts pick from. The app ships with 18 built-in plans; add more here in the console.
+    match /activities/{activityId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    // Each host's saved plans ("My plans"), one private document per person, up to 50 plans.
+    match /myactivities/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['items'])
+        && request.resource.data.items is map
+        && request.resource.data.items.size() <= 50;
+      allow delete: if isSelf(uid);
+    }
+
+    // ---------- Tables ----------
+    // Tables you curate yourself. Edit these in the console; the app can only read them.
+    match /curated/{tableId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    function validTable(t) {
+      return t.title is string && t.title.size() > 0 && t.title.size() <= 60
+        && t.city is string && t.area is string && t.area.size() > 0 && t.area.size() <= 40
+        && t.seats is int && t.seats >= 4 && t.seats <= 12
+        && t.code is string && t.code.size() == 6
+        && t.vis in ['public', 'private']
+        && (!('price' in t) || (t.price is int && t.price >= 0 && t.price <= 99999))
+        // The plan: 1 to 4 parts. Optional lists stay short.
+        && (!('plan' in t) || (t.plan is list && t.plan.size() >= 1 && t.plan.size() <= 4))
+        && (!('included' in t) || (t.included is list && t.included.size() <= 8))
+        && (!('bring' in t) || (t.bring is list && t.bring.size() <= 8))
+        && (!('prompts' in t) || (t.prompts is list && t.prompts.size() <= 6))
+        // The host's optional venue pin, used for check-in.
+        && (!('geo' in t) || t.geo == null
+            || (t.geo is map && t.geo.keys().hasOnly(['lat', 'lng', 'label'])
+                && t.geo.lat is number && t.geo.lat >= -90 && t.geo.lat <= 90
+                && t.geo.lng is number && t.geo.lng >= -180 && t.geo.lng <= 180
+                && (!('label' in t.geo) || (t.geo.label is string && t.geo.label.size() <= 80))));
+    }
+    function seatedCount(tableId) {
+      return exists(docPath('seats', tableId)) ? get(docPath('seats', tableId)).data.get('uids', []).size() : 0;
+    }
+    match /tables/{tableId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.hostUid == me()
+        && validTable(request.resource.data)
+        && bumped('lastTableAt');
+      // Hosts can edit their table, but never shrink it below the people already seated, and never once it's cancelled.
+      // With payments on, only the payment server can cancel a table, because cancelling refunds everyone who paid.
+      allow update: if signedIn()
+        && resource.data.hostUid == me()
+        && request.resource.data.hostUid == me()
+        && request.resource.data.code == resource.data.code
+        && validTable(request.resource.data)
+        && request.resource.data.seats >= seatedCount(tableId)
+        && resource.data.get('cancelled', false) != true
+        && (request.resource.data.get('cancelled', false) != true || !paymentsOn());
+      allow delete: if signedIn() && resource.data.hostUid == me() && !paymentsOn();
+    }
+    // Invite codes. Create-only, so a code can never be reused or moved to another table.
+    match /codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.hostUid == me()
+        && getAfter(docPath('tables', request.resource.data.tableId)).data.code == code
+        && getAfter(docPath('tables', request.resource.data.tableId)).data.hostUid == me();
+      allow update, delete: if false;
+    }
+
+    // ---------- Seats ----------
+    // Each table's seat list: uids (seated), left (gave up their seat) and wait (waitlist).
+    // People can only add or remove themselves, and the seated list can never be longer than the table.
+    function capacity(tableId) {
+      return existsAfter(docPath('tables', tableId))
+        ? getAfter(docPath('tables', tableId)).data.seats
+        : (exists(docPath('curated', tableId))
+            ? get(docPath('curated', tableId)).data.seats - get(docPath('curated', tableId)).data.get('taken', 0)
+            : 12);
+    }
+    function onlyMeChanged(field) {
+      let before = resource == null ? [] : resource.data.get(field, []);
+      let after = request.resource.data.get(field, []);
+      return after.toSet().difference(before.toSet()).hasOnly([me()])
+        && before.toSet().difference(after.toSet()).hasOnly([me()]);
+    }
+    // Paying for tables. Once the payment server is set up it writes config/pricing. From then on, a seat at a
+    // table with a price needs one of: hosting it, an active membership, or a paid receipt saved by the payment server.
+    function priceOf(tableId) {
+      return existsAfter(docPath('tables', tableId))
+        ? getAfter(docPath('tables', tableId)).data.get('price', 0)
+        : (exists(docPath('curated', tableId)) ? get(docPath('curated', tableId)).data.get('price', 0) : 0);
+    }
+    function hostsIt(tableId) {
+      return existsAfter(docPath('tables', tableId)) && getAfter(docPath('tables', tableId)).data.hostUid == me();
+    }
+    function isMember() {
+      return exists(docPath('subscriptions', me()))
+        && get(docPath('subscriptions', me())).data.activeUntil > request.time;
+    }
+    function paidFor(tableId) {
+      return exists(docPath('payments', tableId + '_' + me()))
+        && get(docPath('payments', tableId + '_' + me())).data.status == 'paid';
+    }
+    function cancelledTable(tableId) {
+      return existsAfter(docPath('tables', tableId)) && getAfter(docPath('tables', tableId)).data.get('cancelled', false) == true;
+    }
+    function takingASeat() {
+      return me() in request.resource.data.uids
+        && !(resource != null && me() in resource.data.get('uids', []));
+    }
+    match /seats/{tableId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['uids', 'left', 'wait'])
+        && request.resource.data.uids is list
+        && onlyMeChanged('uids')
+        && onlyMeChanged('left')
+        && onlyMeChanged('wait')
+        && request.resource.data.uids.size() <= capacity(tableId)
+        && (!takingASeat() || !paymentsOn() || !(priceOf(tableId) > 0) || hostsIt(tableId) || isMember() || paidFor(tableId))
+        && (!takingASeat() || !cancelledTable(tableId));
+    }
+
+    // ---------- Payments ----------
+    // All three are written only by the payment server (netlify/functions/pay.mjs).
+    // Receipts for tables people paid for: you can read your own.
+    match /payments/{receiptId} {
+      allow read: if signedIn() && resource.data.uid == me();
+      allow write: if false;
+    }
+    // Your membership (monthly subscription): only you can read it.
+    match /subscriptions/{uid} {
+      allow read: if isSelf(uid);
+      allow write: if false;
+    }
+    // Whether payments are on, and the membership price the app shows.
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // ---------- Table chats ----------
+    function inSeats(tableId, field) {
+      return exists(docPath('seats', tableId))
+        && me() in get(docPath('seats', tableId)).data.get(field, []);
+    }
+    match /pods/{tableId}/messages/{messageId} {
+      allow read: if signedIn() && (inSeats(tableId, 'uids') || inSeats(tableId, 'left'));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'text', 'at'])
+        && request.resource.data.uid == me()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.at == request.time
+        && inSeats(tableId, 'uids')
+        && bumped('lastMsgAt');
+      allow update, delete: if false;
+    }
+
+    // ---------- Check-ins ----------
+    // checkins/{tableId}/people/{uid}: who has arrived. The app checks the person's location against the venue
+    // before writing this. People seated at the table (and its host) can see who's checked in.
+    function hostOf(tableId) {
+      return exists(docPath('tables', tableId)) && get(docPath('tables', tableId)).data.hostUid == me();
+    }
+    match /checkins/{tableId}/people/{uid} {
+      allow read: if signedIn() && (inSeats(tableId, 'uids') || inSeats(tableId, 'left') || hostOf(tableId));
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'at', 'dist', 'how'])
+        && request.resource.data.uid == me()
+        && request.resource.data.at == request.time
+        && request.resource.data.dist is int && request.resource.data.dist >= 0
+        && request.resource.data.how in ['pin', 'venue', 'area']
+        && (inSeats(tableId, 'uids') || hostOf(tableId))
+        && !(exists(docPath('tables', tableId)) && get(docPath('tables', tableId)).data.get('cancelled', false) == true);
+      allow update, delete: if false;
+    }
+
+    // ---------- Suggestions ----------
+    // Sent from You > Suggest a change. Read them in the console: Firestore > Data > suggestions.
+    match /suggestions/{suggestionId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && bumped('lastSuggestAt');
+      allow read, update, delete: if false;
+    }
+
+    // The older "hosted" and "chat" collections from the first version are no longer used,
+    // so nothing can read or write them. You can delete them in the console.
+  }
+}
