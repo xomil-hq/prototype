@@ -393,7 +393,10 @@ app.get('/pods', auth, wrap(async (req, res) => {
     const [last, people] = await Promise.all([
       Message.findOne({ event: event._id }).sort({ createdAt: -1 }).populate('user', 'name'),
       seatedIds(event._id)]);
+    // Who's seated (ids and first names only) and the table's size, for the small table drawing.
+    const members = (await User.find({ _id: { $in: people } }, 'name')).map(u => ({ _id: u._id, name: firstName(u) }));
     return { event: { _id: event._id, title: event.title, area: event.area, date: event.date }, status, people: people.length,
+      members, capacity: people.length + Math.max(0, event.seats || 0), me: req.uid,
       past: +event.date < now, last: last ? { name: last.user ? firstName(last.user) : 'Someone', text: last.text, system: !!last.system, at: last.createdAt } : null };
   }));
   out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'left' ? 1 : -1) || (a.past - b.past) || (a.past ? b.event.date - a.event.date : a.event.date - b.event.date));

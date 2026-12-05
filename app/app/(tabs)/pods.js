@@ -3,6 +3,7 @@ import { View, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Screen, H, T, Btn, SecH, Grid } from '../../src/ui';
 import { Stripe } from '../../src/EventCard';
+import { TableViz } from '../../src/TableViz';
 import { api, fmtDate, fmtTime } from '../../src/api';
 import { C, R } from '../../src/theme';
 import { useLayout } from '../../src/layout';
@@ -21,9 +22,9 @@ function PodRow({ pod, onPress }) {
           {last ? (last.system ? last.text : `${last.name}: ${last.text}`) : 'Say hi'}
         </T>
       </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <T size={16} med>{pod.people}</T>
-        <T size={12} color={C.t3}>at the table</T>
+      <View style={{ alignItems: 'center', gap: 2 }}>
+        {pod.members ? <TableViz members={pod.members} capacity={pod.capacity} me={pod.me} size={72} /> : <T size={16} med>{pod.people}</T>}
+        <T size={12} color={C.t3}>{pod.people} at the table</T>
       </View>
     </Pressable>);
 }
