@@ -35,7 +35,9 @@ const User = model('User', new Schema({
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
 const Event = model('Event', new Schema({
   title: String, area: String, date: Date, seats: Number, price: { type: Number, default: 300 },
-  image: String, stops: [{ time: String, title: String, place: String }] }));
+  image: String, stops: [{ time: String, title: String, place: String }],
+  // Conversation starters shown at the top of the table chat (one short question each).
+  prompts: [String] }));
 // Profile photos: one small JPEG/PNG/WebP per user (the app resizes to ~400px before upload, ~30-80 KB).
 const Photo = model('Photo', new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User', unique: true }, data: Buffer, type: String }, { timestamps: true }));
@@ -45,6 +47,16 @@ const Booking = model('Booking', new Schema({
   status: { type: String, default: 'confirmed' }, amount: Number, method: String, reasons: [String],
   invited: [{ type: Schema.Types.ObjectId, ref: 'User' }] },
   { timestamps: true }));
+
+// Table chat ("pod"): one group chat per event, for everyone with a seat (booked or invited).
+// `system` messages are written by the server (someone took or gave up a seat).
+const messageSchema = new Schema({
+  event: { type: Schema.Types.ObjectId, ref: 'Event' }, user: { type: Schema.Types.ObjectId, ref: 'User' },
+  text: String, system: Boolean }, { timestamps: true });
+messageSchema.index({ event: 1, createdAt: -1 });
+const Message = model('Message', messageSchema);
+const MSG_MAX = 500, MSG_GAP_MS = 2000;
+const DEFAULT_PROMPTS = ['What’s the best thing you ate this month?', 'What would you do with a free Saturday in the city?', 'What’s a small thing that made your week?'];
 
 // Login codes live in MongoDB (not memory) so they work across serverless instances.
 // Only a hash is stored; documents expire automatically via the TTL index.
@@ -256,6 +268,8 @@ app.put('/me', auth, wrap(async (req, res) => {
 }));
 app.delete('/me', auth, wrap(async (req, res) => {
   await Booking.deleteMany({ user: req.uid });
+  await Message.deleteMany({ user: req.uid });
+  await Booking.updateMany({ invited: req.uid }, { $pull: { invited: req.uid } });
   await Photo.deleteOne({ user: req.uid });
   await User.updateMany({}, { $pull: { flames: { user: req.uid } } });
   await User.findByIdAndDelete(req.uid);
@@ -314,12 +328,14 @@ app.post('/events/:id/book', auth, wrap(async (req, res) => {
   if (!ev) throw new Error('No seats left');
   const off = { drink10: 0.1, meal20: 0.2 }[req.body.giftCard] || 0;
   const b = await Booking.create({ user: req.uid, event: ev.id, amount: Math.round(ev.price * (1 - off)), method: req.body.method });
+  await systemMessage(ev.id, req.uid, 'took a seat');
   res.json({ booking: b, event: ev });
 }));
 app.delete('/events/:id/book', auth, wrap(async (req, res) => {
   const b = await Booking.findOneAndUpdate({ user: req.uid, event: req.params.id, status: 'confirmed' }, { status: 'cancelled' }, { new: true });
   if (!b) throw new Error('No booking to cancel');
   await Event.updateOne({ _id: req.params.id }, { $inc: { seats: 1 } });
+  await systemMessage(req.params.id, req.uid, 'gave up their seat');
   res.json(b);
 }));
 // Invite Flames to share your table. Each invite takes one of the event's remaining seats.
@@ -338,6 +354,82 @@ app.post('/events/:id/decline', auth, wrap(async (req, res) => {
   res.json(await Booking.create({ user: req.uid, event: req.params.id, status: 'declined', reasons: req.body.reasons || [] }));
 }));
 app.get('/bookings', auth, wrap(async (req, res) => res.json(await Booking.find({ user: req.uid, status: 'confirmed' }).populate('event'))));
+
+// ---- Table chats ("pods") ----
+// Other people only ever see a first name in the chat.
+const firstName = u => String((u && u.name) || 'Someone').trim().split(/\s+/)[0];
+async function systemMessage(eventId, uid, what) {
+  const u = await User.findById(uid, 'name');
+  await Message.create({ event: eventId, user: uid, system: true, text: `${firstName(u)} ${what}` }).catch(() => {});
+}
+// Everyone seated at a table: people with a confirmed booking and the Flames they invited.
+async function seatedIds(eventId) {
+  const ids = new Set();
+  for (const b of await Booking.find({ event: eventId, status: 'confirmed' }, 'user invited')) {
+    ids.add(String(b.user)); b.invited.forEach(x => ids.add(String(x)));
+  }
+  return [...ids];
+}
+// 'seated' can read and post; 'left' (gave up their seat) can only read; null has no access.
+async function podAccess(eventId, uid) {
+  if (!mongoose.isValidObjectId(eventId)) return null;
+  if ((await seatedIds(eventId)).includes(String(uid))) return 'seated';
+  // Gave up their seat, or was invited to a booking that was later cancelled.
+  return (await Booking.exists({ event: eventId, status: 'cancelled', $or: [{ user: uid }, { invited: uid }] })) ? 'left' : null;
+}
+const msgOut = (m, names) => ({ _id: m._id, user: m.user, name: names[String(m.user)] || 'Someone', text: m.text, system: !!m.system, at: m.createdAt });
+
+// Your pods: every table you have (or had) a seat at, with its last message.
+app.get('/pods', auth, wrap(async (req, res) => {
+  const mine = await Booking.find({ $or: [{ user: req.uid }, { invited: req.uid }], status: { $in: ['confirmed', 'cancelled'] } }).populate('event');
+  const byEvent = {};
+  for (const b of mine) {
+    if (!b.event) continue;
+    const k = String(b.event._id), seated = b.status === 'confirmed';
+    if (!byEvent[k] || seated) byEvent[k] = { event: b.event, status: seated ? 'seated' : 'left' };
+  }
+  const now = Date.now() - 6 * 3600e3; // a table counts as "coming up" until a few hours after it starts
+  const out = await Promise.all(Object.values(byEvent).map(async ({ event, status }) => {
+    const [last, people] = await Promise.all([
+      Message.findOne({ event: event._id }).sort({ createdAt: -1 }).populate('user', 'name'),
+      seatedIds(event._id)]);
+    return { event: { _id: event._id, title: event.title, area: event.area, date: event.date }, status, people: people.length,
+      past: +event.date < now, last: last ? { name: last.user ? firstName(last.user) : 'Someone', text: last.text, system: !!last.system, at: last.createdAt } : null };
+  }));
+  out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'left' ? 1 : -1) || (a.past - b.past) || (a.past ? b.event.date - a.event.date : a.event.date - b.event.date));
+  res.json(out);
+}));
+// One pod: the table, who's seated (first names), starters and messages. `?after=<ISO time>` returns only newer messages.
+app.get('/events/:id/pod', auth, wrap(async (req, res) => {
+  const access = await podAccess(req.params.id, req.uid);
+  if (!access) throw fail(403, 'Save a seat at this table to join its chat');
+  const ev = await Event.findById(req.params.id);
+  if (!ev) throw fail(404, 'Event not found');
+  const ids = await seatedIds(ev.id);
+  const q = { event: ev.id };
+  const after = req.query.after && new Date(req.query.after);
+  if (after && !isNaN(after)) q.createdAt = { $gt: after };
+  const msgs = (await Message.find(q).sort({ createdAt: -1 }).limit(100)).reverse();
+  const users = await User.find({ _id: { $in: [...new Set([...ids, ...msgs.map(m => String(m.user))])] } }, 'name photoV');
+  const names = Object.fromEntries(users.map(u => [u.id, firstName(u)]));
+  res.json({
+    event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date },
+    canPost: access === 'seated', me: req.uid,
+    members: users.filter(u => ids.includes(u.id)).map(u => ({ _id: u._id, name: names[u.id], photoV: u.photoV })),
+    prompts: ev.prompts && ev.prompts.length ? ev.prompts : DEFAULT_PROMPTS,
+    messages: msgs.map(m => msgOut(m, names)) });
+}));
+app.post('/events/:id/pod', auth, wrap(async (req, res) => {
+  const access = await podAccess(req.params.id, req.uid);
+  if (access !== 'seated') throw fail(403, access ? 'You gave up your seat, so this chat is read-only for you' : 'Save a seat at this table to join its chat');
+  const text = String(req.body.text || '').trim().slice(0, MSG_MAX);
+  if (!text) throw new Error('Write a message first');
+  const prev = await Message.findOne({ event: req.params.id, user: req.uid, system: { $ne: true } }).sort({ createdAt: -1 });
+  if (prev && Date.now() - prev.createdAt < MSG_GAP_MS) throw fail(429, 'Slow down a little. You can send another message in a moment.');
+  const m = await Message.create({ event: req.params.id, user: req.uid, text });
+  const me = await User.findById(req.uid, 'name');
+  res.json(msgOut(m, { [req.uid]: firstName(me) }));
+}));
 
 // People you've met on 6Flames (demo: every other user).
 app.get('/people', auth, wrap(async (req, res) =>
