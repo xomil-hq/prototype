@@ -26,19 +26,19 @@ export default function Activities() {
       <H size={26} style={{ textAlign: 'left' }}>What activities do you enjoy doing with {name}?</H>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
         {list.map(a => <Chip key={a} label={a} onRemove={() => setList(list.filter(x => x !== a))} />)}
-        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => add(text)} placeholder="Add more" placeholderTextColor="#c99"
-          style={{ minWidth: 100, height: 30, borderRadius: 15, borderWidth: 1, borderColor: C.pink, paddingHorizontal: 12, color: C.y100, fontFamily: F.body, fontSize: 12, outlineStyle: 'none' }} />
+        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => add(text)} placeholder="Add more" placeholderTextColor={C.t3}
+          style={{ minWidth: 100, height: 30, borderRadius: 15, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, color: C.t1, fontFamily: F.body, fontSize: 12, outlineStyle: 'none' }} />
       </View>
-      <View style={{ borderWidth: 1, borderColor: C.pink, borderRadius: R.s, backgroundColor: C.p700, padding: 12, gap: 10 }}>
+      <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.s, backgroundColor: C.s2, padding: 12, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <T size={12} med color={C.y100} style={{ flex: 1, textAlign: 'left' }}>Suggestions</T>
-          <Pressable onPress={() => setShift((shift + 2) % ACTIVITY_SUGGESTIONS.length)} accessibilityLabel="More suggestions"><Feather name="refresh-cw" size={14} color={C.y300} /></Pressable>
+          <T size={12} med color={C.t1} style={{ flex: 1, textAlign: 'left' }}>Suggestions</T>
+          <Pressable onPress={() => setShift((shift + 2) % ACTIVITY_SUGGESTIONS.length)} accessibilityLabel="More suggestions"><Feather name="refresh-cw" size={14} color={C.t1} /></Pressable>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{sugg.map(s => <Chip key={s} label={s} onPress={() => add(s)} />)}</View>
       </View>
       <View style={{ flex: 1, minHeight: 30 }} />
-      <Pressable onPress={save} accessibilityLabel="Save activities" style={{ alignSelf: 'flex-end', width: 48, height: 36, borderRadius: 18, backgroundColor: C.y300, alignItems: 'center', justifyContent: 'center' }}>
-        <Feather name="check" size={18} color={C.maroon} /></Pressable>
+      <Pressable onPress={save} accessibilityLabel="Save activities" style={{ alignSelf: 'flex-end', width: 48, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name="check" size={18} color={C.accentInk} /></Pressable>
     </View></Screen>
   );
 }

@@ -23,7 +23,7 @@ export default function Login() {
   };
   const Tab = ({ m, icon }) => (
     <Pressable onPress={() => { setMode(m); setVal(''); setTouched(false); }} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-      borderWidth: 1, borderColor: mode === m ? C.y300 : 'transparent' }}><Feather name={icon} size={16} color={C.y300} /></Pressable>
+      borderWidth: 1, borderColor: mode === m ? C.t2 : 'transparent' }}><Feather name={icon} size={16} color={C.t1} /></Pressable>
   );
   return (
     <Screen><View style={{ gap: 24, paddingTop: 40 }}>
@@ -32,7 +32,7 @@ export default function Login() {
       <View style={{ gap: 6 }}>
         {mode === 'phone' ? (
           <View style={{ justifyContent: 'center' }}>
-            <T style={{ position: 'absolute', left: 16, zIndex: 1 }} color={C.y300}>+91</T>
+            <T style={{ position: 'absolute', left: 16, zIndex: 1 }} color={C.t1}>+91</T>
             {/* digits only, 10 max */}
             <Field value={val} onChangeText={v => setVal(v.replace(/\D/g, '').slice(0, 10))} onBlur={() => setTouched(true)} onSubmitEditing={go}
               keyboardType="phone-pad" maxLength={10} placeholder="10-digit mobile number" style={{ paddingLeft: 52 }} />

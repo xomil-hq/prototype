@@ -13,8 +13,8 @@ const OFF = { drink10: 0.1, meal20: 0.2 };
 const Row = ({ a, b, bold }) => (
   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={13} med={bold} style={{ textAlign: 'left' }}>{a}</T><T size={13} med={bold}>{b}</T></View>);
 const Radio = ({ on }) => (
-  <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: C.y300, alignItems: 'center', justifyContent: 'center' }}>
-    {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.y300 }} />}</View>);
+  <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: C.t2, alignItems: 'center', justifyContent: 'center' }}>
+    {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.accent }} />}</View>);
 
 // 06.01 Summary -> 06.02 Details & Payment (06.03 details, 06.04/05 gift card) -> 06.06 confirmation.
 export default function Reserve() {
@@ -43,15 +43,15 @@ export default function Reserve() {
       {title && <T size={12} style={{ textAlign: 'left' }}>{title}</T>}
       <Row a="Reservation fee" b={`₹${ev.price}`} /><Row a="First-time discount" b="₹0.00" />
       {gift && <Row a={gift.title} b={discount ? `-₹${discount}` : 'Free item'} />}
-      <View style={{ height: 1, backgroundColor: C.pink, opacity: 0.5 }} /><Row bold a="Total due today" b={`₹${total}`} />
+      <View style={{ height: 1, backgroundColor: C.line }} /><Row bold a="Total due today" b={`₹${total}`} />
     </Card>);
   if (step === 1) return (
     <Screen><View style={{ gap: 16 }}>
-      <H size={28} color={C.y300}>Reserve your spot at the table</H>
+      <H size={28} color={C.t1}>Reserve your spot at the table</H>
       <Card style={{ gap: 10 }}>
         <T size={12} style={{ textAlign: 'left' }}>Your reservation</T>
         <Row a="Reservation fee" b={`₹${ev.price}`} /><Row a="First-time discount" b="₹0.00" />
-        <View style={{ height: 1, backgroundColor: C.pink, opacity: 0.5 }} /><Row bold a="Total due today" b={`₹${ev.price}`} />
+        <View style={{ height: 1, backgroundColor: C.line }} /><Row bold a="Total due today" b={`₹${ev.price}`} />
         <T size={12} style={{ textAlign: 'left' }}>This reservation includes one table at the second location - which covers access to a cocktail drink on arrival.</T>
       </Card>
       <Btn label="Reserve" onPress={() => setStep(2)} />
@@ -60,29 +60,29 @@ export default function Reserve() {
   return (
     <Screen><View style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        <BackBtn onPress={() => setStep(1)} /><H size={24} color={C.y300} style={{ textAlign: 'left', flex: 1 }}>{ev.title}</H>
+        <BackBtn onPress={() => setStep(1)} /><H size={24} color={C.t1} style={{ textAlign: 'left', flex: 1 }}>{ev.title}</H>
       </View>
       <Card onPress={() => router.push('/details')} style={{ gap: 8 }}>
         <T size={12} style={{ textAlign: 'left' }}>Your details</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Feather name="phone" size={13} color={C.y300} />
+          <Feather name="phone" size={13} color={C.t1} />
           <T size={13} style={{ flex: 1, textAlign: 'left' }}>{[me.name, me.phone || me.email].filter(Boolean).join(', ') || 'Add your details'}</T>
-          <Feather name="chevron-right" size={16} color={C.y300} />
+          <Feather name="chevron-right" size={16} color={C.t1} />
         </View>
       </Card>
       <Card style={{ gap: 12 }}><T size={12} style={{ textAlign: 'left' }}>Payment Method</T>
         {[['Credit/ Debit Card', 'credit-card'], ['UPI', 'zap']].map(([m, icon]) => (
           <Pressable key={m} onPress={() => setMethod(m)} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <Radio on={method === m} /><Feather name={icon} size={13} color={C.y300} /><T size={13}>{m}</T>
+            <Radio on={method === m} /><Feather name={icon} size={13} color={C.t1} /><T size={13}>{m}</T>
           </Pressable>))}
       </Card>
       <Summary title="Order Summary" />
       <Card onPress={() => router.push('/giftcards?pick=1')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1, gap: 4 }}>
-          <T size={13} med color={C.y100} style={{ textAlign: 'left' }}>{gift ? 'Gift card applied' : 'Apply gift card'}</T>
+          <T size={13} med color={C.t1} style={{ textAlign: 'left' }}>{gift ? 'Gift card applied' : 'Apply gift card'}</T>
           <T size={12} style={{ textAlign: 'left' }}>{gift ? gift.title : 'Use your saved gift card to lower your order total.'}</T>
         </View>
-        <Feather name="chevron-right" size={16} color={C.y300} />
+        <Feather name="chevron-right" size={16} color={C.t1} />
       </Card>
       <Card onPress={() => setSave(!save)} style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Check on={save} /><T size={13}>Save my info for faster checkout</T></View>

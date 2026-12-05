@@ -27,9 +27,9 @@ export default function Quiz() {
     catch (e) { setDone(false); Alert.alert('Oops', e.message); }
   };
   if (done) return (
-    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <Svg width={circle} height={circle} style={{ position: 'absolute' }} viewBox="0 0 420 420"><Circle cx="210" cy="210" r="210" fill={C.y300} /><Circle cx="210" cy="210" r="150" fill={C.y100} /></Svg>
-      <T color={C.maroon} med>Setting up your table...</T>
+    <View style={{ flex: 1, backgroundColor: C.s1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Svg width={circle} height={circle} style={{ position: 'absolute' }} viewBox="0 0 420 420"><Circle cx="210" cy="210" r="210" fill={C.s2} /><Circle cx="210" cy="210" r="150" fill={C.s1} /></Svg>
+      <T color={C.t1} med>Setting up your table...</T>
     </View>);
   const [q, lo, hi] = Q[i];
   return (
@@ -38,11 +38,11 @@ export default function Quiz() {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={11}>{lo}</T><T size={11}>{hi}</T></View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 }}>
         {[1, 2, 3, 4, 5].map(n => (
-          <Pressable key={n} onPress={() => pick(n)} style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.pink,
-            backgroundColor: C.p700, alignItems: 'center', justifyContent: 'center' }}><T color={C.pink} size={16}>{n}</T></Pressable>))}
+          <Pressable key={n} onPress={() => pick(n)} style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: C.line,
+            backgroundColor: C.s2, alignItems: 'center', justifyContent: 'center' }}><T color={C.t2} size={16}>{n}</T></Pressable>))}
       </View>
       <View style={{ flex: 1 }} />
-      {i > 0 && <Pressable onPress={() => { setI(i - 1); setAns(ans.slice(0, -1)); }}><Feather name="corner-up-left" size={22} color={C.y300} /></Pressable>}
+      {i > 0 && <Pressable onPress={() => { setI(i - 1); setAns(ans.slice(0, -1)); }}><Feather name="corner-up-left" size={22} color={C.t1} /></Pressable>}
     </View></Screen>
   );
 }

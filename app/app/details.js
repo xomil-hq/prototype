@@ -26,16 +26,16 @@ export default function Details() {
   return (
     <Screen><View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 8 }}>
-        <BackBtn onPress={() => router.back()} /><H size={26} color={C.y300} style={{ textAlign: 'left' }}>Update Details</H>
+        <BackBtn onPress={() => router.back()} /><H size={26} color={C.t1} style={{ textAlign: 'left' }}>Update Details</H>
       </View>
       <Label>Your name*</Label>
-      {nameLocked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." hintColor={C.p50} style={field} />
+      {nameLocked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." hintColor={C.t2} style={field} />
         : <Field value={name} onChangeText={setName} style={field} />}
       {me && <>
         <Label>Your Contact</Label>
-        <ContactField key={'p' + me.phone + me.phoneVerified} kind="phone" value={me.phone} verified={me.phoneVerified} onVerified={load} style={field} hintColor={C.p50} />
+        <ContactField key={'p' + me.phone + me.phoneVerified} kind="phone" value={me.phone} verified={me.phoneVerified} onVerified={load} style={field} hintColor={C.t2} />
         <Label>Your Email ID</Label>
-        <ContactField key={'e' + me.email + me.emailVerified} kind="email" value={me.email} verified={me.emailVerified} onVerified={load} style={field} hintColor={C.p50} />
+        <ContactField key={'e' + me.email + me.emailVerified} kind="email" value={me.email} verified={me.emailVerified} onVerified={load} style={field} hintColor={C.t2} />
       </>}
       <Btn label={nameLocked ? 'Done' : 'Save'} onPress={save} disabled={busy || !name.trim()} style={{ marginTop: 16 }} />
     </View></Screen>

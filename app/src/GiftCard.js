@@ -8,12 +8,12 @@ import { C, R } from './theme';
 export default function GiftCard({ g, selected, onPress, dim }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 8, borderRadius: R.s,
-      backgroundColor: C.p700, borderWidth: 1, borderColor: selected ? C.y300 : 'rgba(255,167,189,0.4)', opacity: dim ? 0.35 : 1 }}>
-      <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: C.y300, borderWidth: 2, borderColor: C.pink, alignItems: 'center', justifyContent: 'center' }}>
-        <MaterialCommunityIcons name="gift-outline" size={26} color={C.maroon} /></View>
+      backgroundColor: C.s2, borderWidth: 1, borderColor: selected ? C.t2 : C.line, opacity: dim ? 0.35 : 1 }}>
+      <View style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: C.s3, alignItems: 'center', justifyContent: 'center' }}>
+        <MaterialCommunityIcons name="gift-outline" size={26} color={C.accent} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <H size={13} style={{ textAlign: 'left' }}>{g.title}</H>
-        <T size={9} color={C.p50} style={{ textAlign: 'left' }}>{g.body}</T>
+        <T size={9} color={C.t2} style={{ textAlign: 'left' }}>{g.body}</T>
       </View>
     </Pressable>
   );
