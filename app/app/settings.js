@@ -18,7 +18,7 @@ export default function Settings() {
     try { await api('/me', { method: 'DELETE' }); await out(); } catch (e) { Alert.alert('Oops', e.message); }
   });
   return (
-    <Screen bg={C.y300}><View style={{ gap: 18 }}>
+    <Screen bg={C.bg}><View style={{ gap: 18 }}>
       <TitleBar title="Settings" onClose={() => router.back()} />
       <Panel><MenuList items={[
         ['Profile', () => router.push('/profile')],
@@ -26,9 +26,9 @@ export default function Settings() {
         ['Help & Support', () => router.push('/help')],
         ['Legal', () => router.push('/legal')],
       ]} /></Panel>
-      <Btn label="Log out" textColor={C.y300} style={{ backgroundColor: C.maroon }} onPress={() => ask('Log out', 'Log out of 6Flames?', out)} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1, height: 1, backgroundColor: C.maroon }} /><T size={11} color={C.maroon}>or</T><View style={{ flex: 1, height: 1, backgroundColor: C.maroon }} /></View>
-      <Btn label="Delete your account" light onPress={del} />
+      <Btn label="Log out" secondary onPress={() => ask('Log out', 'Log out of 6Flames?', out)} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1, height: 1, backgroundColor: C.s1 }} /><T size={11} color={C.t1}>or</T><View style={{ flex: 1, height: 1, backgroundColor: C.s1 }} /></View>
+      <Btn label="Delete your account" secondary textColor={C.warn} onPress={del} />
     </View></Screen>
   );
 }

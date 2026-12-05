@@ -30,9 +30,9 @@ export default function Splash() {
   const { width, height } = useWindowDimensions();
   const d = Math.min(420, width - 24, height - 24);
   return (
-    <View style={{ flex: 1, backgroundColor: C.maroon, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View style={{ flex: 1, backgroundColor: C.s1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <Svg width={d} height={d} style={{ position: 'absolute' }} viewBox="0 0 420 420">
-        <Circle cx="210" cy="210" r="210" fill={C.y300} /><Circle cx="210" cy="210" r="165" fill="#fdecc6" /><Circle cx="210" cy="210" r="120" fill={C.y100} />
+        <Circle cx="210" cy="210" r="210" fill={C.s2} /><Circle cx="210" cy="210" r="165" fill={C.s3} /><Circle cx="210" cy="210" r="120" fill={C.s1} />
       </Svg>
       <Logo />
     </View>

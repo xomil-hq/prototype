@@ -23,8 +23,8 @@ export default function ProfileSetup() {
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
         {['Female', 'Male', 'Other'].map(g => (
           <Pressable key={g} onPress={() => setGender(g)} style={{ paddingHorizontal: 18, height: 40, borderRadius: 20, justifyContent: 'center',
-            borderWidth: 1, borderColor: C.pink, backgroundColor: gender === g ? C.y300 : C.p700 }}>
-            <T color={gender === g ? C.maroon : C.y300}>{g}</T></Pressable>))}
+            borderWidth: 1, borderColor: C.line, backgroundColor: gender === g ? C.t1 : C.s1 }}>
+            <T med color={gender === g ? C.bg : C.t2}>{g}</T></Pressable>))}
       </View>
       <T>Enter your birthday</T>
       {/* dashes are added automatically: type 19980501 -> 1998-05-01 */}

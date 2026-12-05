@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, Platform, Image } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, Image } from 'react-native';
 import Svg, { Ellipse, Circle } from 'react-native-svg';
 import { Feather } from '@expo/vector-icons';
 import MaterialCommunityIcons from './FlamesIcon';
@@ -7,29 +7,31 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, R } from './theme';
 import { useLayout } from './layout';
 
-// Page container. Phones: full width, exactly as designed. Tablets: a centered 600px column.
+// Page container. Phones: full width. Tablets: a centered 600px column.
 // Desktop: a wider centered container (`wide` for the tab screens) with roomier padding.
-export function Screen({ children, bg = C.maroon, scroll = true, pad = 20, style, wide }) {
+export function Screen({ children, bg = C.bg, scroll = true, pad = 16, style, wide }) {
   const { top, bottom } = useSafeAreaInsets();
   const { desktop } = useLayout();
   const Body = scroll ? ScrollView : View;
   const maxWidth = desktop ? (wide ? 1240 : 760) : 600;
-  const p = desktop ? 40 : pad, pt = desktop ? 40 : top + 16;
+  const p = desktop ? 40 : pad, pt = desktop ? 40 : top + 20;
   return (
     <View style={{ flex: 1, backgroundColor: bg, alignItems: 'center' }}>
       <Body style={{ flex: 1, width: '100%', maxWidth }} {...(scroll ? { showsVerticalScrollIndicator: false } : {})}
-        contentContainerStyle={scroll ? { padding: p, paddingTop: pt, paddingBottom: bottom + (desktop ? 48 : 24), flexGrow: 1 } : undefined}>
+        contentContainerStyle={scroll ? { padding: p, paddingTop: pt, paddingBottom: bottom + (desktop ? 48 : 32), flexGrow: 1 } : undefined}>
         {scroll ? children : <View style={[{ flex: 1, padding: p, paddingTop: pt, paddingBottom: bottom + 16 }, style]}>{children}</View>}
       </Body>
     </View>
   );
 }
-// Text scales up slightly on desktop; on phones sizes are exactly the Figma values.
-export const H = ({ children, size = 30, color = C.pink, style, numberOfLines, selectable }) => {
+// Display type (Bodoni Moda) for titles; UI type (Instrument Sans) for everything else.
+// Text scales up slightly on desktop.
+export const H = ({ children, size = 30, color = C.t1, style, numberOfLines, selectable }) => {
   const { scale } = useLayout();
-  return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: F.head, fontSize: Math.round(size * scale), color, textAlign: 'center' }, style]}>{children}</Text>;
+  const fontSize = Math.round(size * scale);
+  return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: F.head, fontSize, lineHeight: Math.round(fontSize * 1.2), color, textAlign: 'center' }, style]}>{children}</Text>;
 };
-export const T = ({ children, size = 14, color = C.y300, style, med, numberOfLines, selectable }) => {
+export const T = ({ children, size = 14, color = C.t1, style, med, numberOfLines, selectable }) => {
   const { scale } = useLayout();
   return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: med ? F.med : F.body, fontSize: Math.round(size * scale), color, textAlign: 'center' }, style]}>{children}</Text>;
 };
@@ -45,73 +47,77 @@ export function Grid({ cols = 1, gap = 12, children }) {
   );
 }
 
-export function Logo({ size = 64 }) {
+// Six-petal mark in tangerine with the wordmark in Shrikhand (the Flames brand face).
+export function Logo({ size = 64, mark = true }) {
+  const { scale } = useLayout();
   return (
     <View style={{ alignItems: 'center' }}>
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        {[0, 1, 2, 3, 4, 5].map(i => <Ellipse key={i} cx="50" cy="27" rx="11" ry="19" fill={C.pink} transform={`rotate(${i * 60} 50 50)`} />)}
-        <Circle cx="50" cy="50" r="9" fill={C.maroon} />
-      </Svg>
-      <H size={Math.round(size * 0.69)}>6Flames</H>
+      {mark && <Svg width={size} height={size} viewBox="0 0 100 100">
+        {[0, 1, 2, 3, 4, 5].map(i => <Ellipse key={i} cx="50" cy="27" rx="11" ry="19" fill={C.accent} transform={`rotate(${i * 60} 50 50)`} />)}
+        <Circle cx="50" cy="50" r="9" fill={C.bg} />
+      </Svg>}
+      <Text style={{ fontFamily: F.brand, fontSize: Math.round(size * 0.6 * scale), color: C.t1 }}>6Flames</Text>
     </View>
   );
 }
-export function Btn({ label, onPress, icon, light, disabled, style, textColor = C.maroon }) {
+// Primary action: tangerine with dark ink (`light` is kept from the old theme and means the same).
+// `secondary` is the quieter style: raised surface, cream text.
+export function Btn({ label, onPress, icon, secondary, disabled, style, textColor }) {
+  const light = secondary;
+  const fg = disabled ? C.t3 : textColor || (light ? C.t1 : C.accentInk);
   return (
     <Pressable onPress={onPress} disabled={disabled}
-      style={[{ alignSelf: 'center', minWidth: 120, height: 48, paddingHorizontal: 28, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
-        flexDirection: 'row', gap: 8, backgroundColor: light ? C.y100 : C.y300, opacity: disabled ? 0.5 : 1,
-        borderBottomWidth: 3, borderBottomColor: 'rgba(82,18,16,0.35)' }, style]}>
-      {label ? <Text style={{ fontFamily: F.med, fontSize: 16, color: textColor }}>{label}</Text> : null}
-      {icon ? <Feather name={icon} size={18} color={textColor} /> : null}
+      style={({ hovered, pressed }) => [{ alignSelf: 'center', minWidth: 120, height: 48, paddingHorizontal: 20, borderRadius: R.s, alignItems: 'center', justifyContent: 'center',
+        flexDirection: 'row', gap: 8, backgroundColor: disabled ? C.s2 : light ? (hovered || pressed ? C.s3 : C.s2) : (hovered || pressed ? C.accentHover : C.accent) }, style]}>
+      {label ? <Text style={{ fontFamily: F.med, fontSize: 16, color: fg }}>{label}</Text> : null}
+      {icon ? <Feather name={icon} size={18} color={fg} /> : null}
     </Pressable>
   );
 }
 export const Field = props =>
-  <TextInput placeholderTextColor="#c99" {...props}
-    style={[{ backgroundColor: C.p700, borderColor: C.pink, borderWidth: 1, borderRadius: 20, height: 44, paddingHorizontal: 16,
-      color: C.y300, fontFamily: F.body, fontSize: 14, outlineStyle: 'none' }, props.style]} />;
+  <TextInput placeholderTextColor={C.t3} {...props}
+    style={[{ backgroundColor: C.s1, borderColor: C.line, borderWidth: 1, borderRadius: R.s, height: 48, paddingHorizontal: 12,
+      color: C.t1, fontFamily: F.body, fontSize: 16, outlineStyle: 'none' }, props.style]} />;
 export const Card = ({ children, style, onPress, dark }) => {
   const P = onPress ? Pressable : View;
-  return <P onPress={onPress} style={[{ backgroundColor: dark ? C.maroon : C.p700, borderRadius: R.s, padding: 20, borderWidth: dark ? 0 : 1, borderColor: C.pink }, style]}>{children}</P>;
+  return <P onPress={onPress} style={[{ backgroundColor: dark ? C.s2 : C.s1, borderRadius: R.m, padding: 16 }, style]}>{children}</P>;
 };
 export const Sheet = ({ children }) =>
-  <View style={{ backgroundColor: C.y100, borderRadius: R.l, padding: 20, marginTop: 8,
-    ...(Platform.OS === 'web' ? { boxShadow: '0 4px 2px rgba(82,18,16,.2)' } : { elevation: 3 }) }}>{children}</View>;
+  <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 16, marginTop: 8 }}>{children}</View>;
 
-// ---- Shared pieces used across the Figma screens ----
+// ---- Shared pieces ----
 const round = (size, bg) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' });
-export const CloseBtn = ({ onPress, bg = C.maroon, color = C.y300 }) =>
-  <Pressable onPress={onPress} hitSlop={10} accessibilityLabel="Close" style={round(28, bg)}><Feather name="x" size={16} color={color} /></Pressable>;
-export const BackBtn = ({ onPress, bg = C.p700, color = C.y300 }) =>
-  <Pressable onPress={onPress} hitSlop={10} accessibilityLabel="Back" style={round(28, bg)}><Feather name="chevron-left" size={18} color={color} /></Pressable>;
-export const IconBtn = ({ name, onPress, size = 32, bg = C.maroon, color = C.y300, label }) =>
-  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel={label || name} style={round(size, bg)}><Feather name={name} size={size / 2} color={color} /></Pressable>;
+export const CloseBtn = ({ onPress, bg = C.s2, color = C.t1 }) =>
+  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel="Close" style={round(40, bg)}><Feather name="x" size={20} color={color} /></Pressable>;
+export const BackBtn = ({ onPress, bg = C.s2, color = C.t1 }) =>
+  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel="Back" style={round(40, bg)}><Feather name="chevron-left" size={20} color={color} /></Pressable>;
+export const IconBtn = ({ name, onPress, size = 40, bg = C.s2, color = C.t1, label }) =>
+  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel={label || name} style={round(size, bg)}><Feather name={name} size={Math.round(size / 2)} color={color} /></Pressable>;
 
-// Big Caprasimo page title on the left with a close button on the right.
-export function TitleBar({ title, onClose, onBack, color = C.maroon, size = 36 }) {
+// Display-type page title on the left with optional back / close buttons.
+export function TitleBar({ title, onClose, onBack, color = C.t1, size = 32 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      {onBack && <BackBtn onPress={onBack} bg={color === C.maroon ? C.maroon : C.p700} />}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {onBack && <BackBtn onPress={onBack} />}
       <H size={size} color={color} style={{ textAlign: 'left', flex: 1 }}>{title}</H>
-      {onClose && <CloseBtn onPress={onClose} bg={color === C.maroon ? C.maroon : C.y300} color={color === C.maroon ? C.y300 : C.maroon} />}
+      {onClose && <CloseBtn onPress={onClose} />}
     </View>
   );
 }
 
 // Round avatar: the person's photo when `uri` is given, otherwise their initials.
-export function Avatar({ name = '?', size = 36, bg = C.p50, color = C.maroon, uri }) {
+export function Avatar({ name = '?', size = 36, bg = C.s3, color = C.t1, uri }) {
   const [failed, setFailed] = React.useState(false);
   if (uri && !failed) return <Image source={{ uri }} onError={() => setFailed(true)} accessibilityLabel={name}
     style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }} />;
-  return <View style={round(size, bg)}><H size={size * 0.42} color={color}>{name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}</H></View>;
+  return <View style={round(size, bg)}><T med size={size * 0.38} color={color}>{name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}</T></View>;
 }
 
-// Row of six flames; `lit` of them glow yellow (rest pink). Shown top-left on the tab screens.
+// Row of six flames; `lit` of them glow tangerine. Shown top-left on the tab screens.
 export function FlamesBar({ lit = 1 }) {
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: C.maroon, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, gap: 1 }}>
-      {[0, 1, 2, 3, 4, 5].map(i => <MaterialCommunityIcons key={i} name="fire" size={22} color={i < lit ? C.y300 : C.pink} />)}
+    <View style={{ flexDirection: 'row', backgroundColor: C.s1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 8, gap: 1 }}>
+      {[0, 1, 2, 3, 4, 5].map(i => <MaterialCommunityIcons key={i} name="fire" size={20} color={i < lit ? C.accent : C.s3} />)}
     </View>
   );
 }
@@ -119,51 +125,55 @@ export function FlamesBar({ lit = 1 }) {
 export function Toggle({ value, onChange }) {
   return (
     <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
-      style={{ width: 40, height: 22, borderRadius: 11, padding: 3, backgroundColor: value ? C.y300 : C.p700, borderWidth: 1, borderColor: C.y300 }}>
-      <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: value ? C.maroon : C.y300, alignSelf: value ? 'flex-end' : 'flex-start' }} />
+      style={{ width: 44, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? C.accent : C.s3 }}>
+      <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: value ? C.accentInk : C.t2, alignSelf: value ? 'flex-end' : 'flex-start' }} />
     </Pressable>
   );
 }
-export function Check({ on, color = C.y300 }) {
+export function Check({ on, color = C.accent }) {
   return (
-    <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: color, backgroundColor: on ? color : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-      {on && <Feather name="check" size={13} color={C.maroon} />}
+    <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: on ? color : C.t3, backgroundColor: on ? color : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+      {on && <Feather name="check" size={13} color={C.accentInk} />}
     </View>
   );
 }
-export const Chip = ({ label, onRemove, onPress, active, light }) =>
-  <Pressable onPress={onPress || onRemove} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 30, borderRadius: 15,
-    backgroundColor: light ? C.p700 : C.maroon, borderWidth: 1, borderColor: active ? C.y300 : C.pink }}>
-    {onPress && !onRemove && <Feather name="plus" size={12} color={C.y300} />}
-    <T size={12} color={C.y100}>{label}</T>
-    {onRemove && <Feather name="x" size={12} color={C.y100} />}
-  </Pressable>;
+// Pill chip. `active` is the pressed state: cream fill with dark text.
+export const Chip = ({ label, onRemove, onPress, active, light }) => {
+  const fg = active ? C.bg : C.t2;
+  return (
+    <Pressable onPress={onPress || onRemove} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 999,
+      backgroundColor: active ? C.t1 : light ? C.s2 : C.s1 }}>
+      {onPress && !onRemove && <Feather name="plus" size={14} color={fg} />}
+      <T size={14} med color={fg}>{label}</T>
+      {onRemove && <Feather name="x" size={14} color={fg} />}
+    </Pressable>);
+};
 
 // Pill switch with two options, e.g. Contacts | Met on 6Flames, Stickers | Gift Cards.
 export function Segments({ options, value, onChange }) {
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: C.y300, borderRadius: 20, padding: 3, borderWidth: 1, borderColor: C.maroon, alignSelf: 'center' }}>
+    <View style={{ flexDirection: 'row', backgroundColor: C.s1, borderRadius: 999, padding: 4, alignSelf: 'center' }}>
       {options.map(o => (
-        <Pressable key={o} onPress={() => onChange(o)} style={{ paddingHorizontal: 16, height: 32, borderRadius: 16, justifyContent: 'center',
-          backgroundColor: value === o ? C.maroon : C.y300, borderWidth: value === o ? 1 : 0, borderColor: C.y300 }}>
-          <T size={12} med color={value === o ? C.y300 : C.maroon}>{o}</T>
+        <Pressable key={o} onPress={() => onChange(o)} style={{ paddingHorizontal: 16, height: 32, borderRadius: 999, justifyContent: 'center',
+          backgroundColor: value === o ? C.t1 : 'transparent' }}>
+          <T size={14} med color={value === o ? C.bg : C.t2}>{o}</T>
         </Pressable>))}
     </View>
   );
 }
 
-// Dark rounded list of tappable rows with chevrons (Settings, Legal, Your Flames...).
+// Rounded list of tappable rows with chevrons (Settings, Legal, Your Flames...).
 export function MenuList({ items }) {
   return (
-    <View style={{ backgroundColor: C.maroon, borderRadius: R.s, overflow: 'hidden' }}>
+    <View style={{ backgroundColor: C.s1, borderRadius: R.m, overflow: 'hidden' }}>
       {items.map(([label, onPress, sub], i) => (
-        <Pressable key={label} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 10,
-          borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,167,189,0.25)' }}>
+        <Pressable key={label} onPress={onPress} style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12,
+          borderTopWidth: i ? 1 : 0, borderTopColor: C.line, backgroundColor: hovered ? C.s2 : 'transparent' })}>
           <View style={{ flex: 1, gap: 2 }}>
-            <H size={14} style={{ textAlign: 'left' }}>{label}</H>
-            {sub ? <T size={11} style={{ textAlign: 'left' }}>{sub}</T> : null}
+            <T size={16} med style={{ textAlign: 'left' }}>{label}</T>
+            {sub ? <T size={13} color={C.t2} style={{ textAlign: 'left' }}>{sub}</T> : null}
           </View>
-          <Feather name="chevron-right" size={16} color={C.y300} />
+          <Feather name="chevron-right" size={18} color={C.t3} />
         </Pressable>))}
     </View>
   );
@@ -181,42 +191,51 @@ export function Slider({ value, min = 0, max = 100, step = 1, onChange }) {
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: 24, justifyContent: 'center' }}
       onStartShouldSetResponder={() => true} onMoveShouldSetResponder={() => true}
       onResponderGrant={e => set(e.nativeEvent.locationX)} onResponderMove={e => set(e.nativeEvent.locationX)}>
-      <View pointerEvents="none" style={{ height: 4, borderRadius: 2, backgroundColor: C.p700 }}>
-        <View style={{ width: pct + '%', height: 4, borderRadius: 2, backgroundColor: C.y300 }} />
+      <View pointerEvents="none" style={{ height: 4, borderRadius: 2, backgroundColor: C.s3 }}>
+        <View style={{ width: pct + '%', height: 4, borderRadius: 2, backgroundColor: C.accent }} />
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: `${pct}%`, marginLeft: -9, width: 18, height: 18, borderRadius: 9, backgroundColor: C.y300 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: `${pct}%`, marginLeft: -9, width: 18, height: 18, borderRadius: 9, backgroundColor: C.t1 }} />
     </View>
   );
 }
 
-// Cream card that sits on the yellow screens, with the little ticket notches along the top edge.
-export function Panel({ children, style, title, action }) {
+// A titled section (Flames "sec-h"): heading row with an optional action, content laid directly on the page.
+// `card` puts the content on a surface instead, for loose text and form rows.
+export function Panel({ children, style, title, action, card }) {
   return (
-    <View style={[{ backgroundColor: C.y100, borderRadius: R.l, padding: 16, gap: 12,
-      ...(Platform.OS === 'web' ? { boxShadow: '0 4px 2px rgba(82,18,16,.2)' } : { elevation: 3 }) }, style]}>
-      <View pointerEvents="none" style={{ position: 'absolute', top: -4, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-evenly' }}>
-        {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 3, height: 10, borderRadius: 2, backgroundColor: i % 2 ? C.pink : C.maroon }} />)}
-      </View>
+    <View style={[{ gap: 12 }, card && { backgroundColor: C.s1, borderRadius: R.m, padding: 16 }, style]}>
       {(title || action) && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T size={13} color={C.p700} style={{ textAlign: 'left' }}>{title}</T>{action}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
+          <T size={14} med color={C.t1} style={{ textAlign: 'left' }}>{title}</T>{action}
         </View>)}
       {children}
     </View>
   );
 }
 
+// Section heading with an optional quiet note on the right ("Coming up", "Read only").
+export const SecH = ({ children, note, style }) => (
+  <View style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 20 }, style]}>
+    <T size={14} med style={{ textAlign: 'left' }}>{children}</T>
+    {note ? <T size={14} color={C.t3}>{note}</T> : null}
+  </View>);
+// Small rounded label, e.g. "4 seats left". tone: undefined | 'strong' | 'ok' | 'warn'.
+export const Pill = ({ children, tone }) => (
+  <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: C.s2 }}>
+    <T size={12} med color={tone === 'strong' ? C.t1 : tone === 'ok' ? C.ok : tone === 'warn' ? C.warn : C.t2}>{children}</T>
+  </View>);
+
 // A field that shows a value but can't be edited (e.g. the name, which is fixed after sign-up).
-export function LockedField({ value, hint, style, hintColor = C.p700 }) {
+export function LockedField({ value, hint, style, hintColor = C.t3 }) {
   return (
     <View style={{ gap: 4 }}>
       <TextInput value={value} editable={false} selectTextOnFocus={false} accessibilityLabel={value} accessibilityHint={hint}
-        style={[{ backgroundColor: C.p700, borderColor: C.pink, borderWidth: 1, borderRadius: 20, height: 44, paddingHorizontal: 16,
-          color: C.y300, fontFamily: F.body, fontSize: 14, opacity: 0.75, outlineStyle: 'none' }, style]} />
-      {hint ? <T size={11} color={hintColor} style={{ textAlign: 'left' }}>{hint}</T> : null}
+        style={[{ backgroundColor: C.s1, borderColor: C.line, borderWidth: 1, borderRadius: R.s, height: 48, paddingHorizontal: 12,
+          color: C.t2, fontFamily: F.body, fontSize: 16, outlineStyle: 'none' }, style]} />
+      {hint ? <T size={12} color={hintColor} style={{ textAlign: 'left' }}>{hint}</T> : null}
     </View>
   );
 }
 
 // Small inline error under a field. Shows nothing when `msg` is empty.
-export const FieldError = ({ msg, color = C.pink }) => (msg ? <T size={11} color={color} style={{ textAlign: 'left' }}>{msg}</T> : null);
+export const FieldError = ({ msg, color = C.warn }) => (msg ? <T size={12} color={color} style={{ textAlign: 'left' }}>{msg}</T> : null);

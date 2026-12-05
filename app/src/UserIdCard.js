@@ -9,7 +9,7 @@ import { C, R } from './theme';
 export default function UserIdCard({ userId, dark = true }) {
   const [copied, setCopied] = useState(false);
   if (!userId) return null;
-  const fg = dark ? C.y300 : C.maroon;
+  const fg = C.t1;
   const copy = async () => { await Clipboard.setStringAsync(userId); setCopied(true); setTimeout(() => setCopied(false), 1500); };
   const share = () => {
     const message = `Add me on 6Flames: my ID is ${userId}`;
@@ -21,9 +21,9 @@ export default function UserIdCard({ userId, dark = true }) {
       <Feather name={icon} size={12} color={fg} /><T size={11} color={fg}>{label}</T>
     </Pressable>);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: R.s, backgroundColor: dark ? C.maroon : C.y100 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: R.s, backgroundColor: dark ? C.s1 : C.s2 }}>
       <View style={{ flex: 1 }}>
-        <T size={11} color={dark ? C.p50 : C.p700} style={{ textAlign: 'left' }}>Your 6Flames ID</T>
+        <T size={11} color={C.t2} style={{ textAlign: 'left' }}>Your 6Flames ID</T>
         <H size={20} color={fg} style={{ textAlign: 'left', letterSpacing: 2 }} selectable>{userId}</H>
       </View>
       <Btn icon={copied ? 'check' : 'copy'} label={copied ? 'Copied' : 'Copy'} onPress={copy} />

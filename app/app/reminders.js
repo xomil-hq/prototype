@@ -19,20 +19,20 @@ export default function Reminders() {
   }, []));
   const [next, ...rest] = list;
   return (
-    <Screen bg={C.y300}><View style={{ gap: 18 }}>
+    <Screen bg={C.bg}><View style={{ gap: 18 }}>
       <TitleBar title={'Event\nReminder'} onClose={() => router.back()} />
       {next ? (
         <Panel>
-          <Pressable onPress={() => router.push('/event/' + next._id)} style={{ backgroundColor: C.maroon, borderRadius: R.s, padding: 14, gap: 8 }}>
-            <View style={{ flexDirection: 'row' }}><T size={11} style={{ flex: 1, textAlign: 'left' }}>Next Event</T><Feather name="bell" size={13} color={C.y300} /></View>
+          <Pressable onPress={() => router.push('/event/' + next._id)} style={{ backgroundColor: C.s1, borderRadius: R.s, padding: 14, gap: 8 }}>
+            <View style={{ flexDirection: 'row' }}><T size={11} style={{ flex: 1, textAlign: 'left' }}>Next Event</T><Feather name="bell" size={13} color={C.t1} /></View>
             <H size={24} style={{ textAlign: 'left' }}>{next.title}</H>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Feather name="calendar" size={12} color={C.y300} /><T size={11}>{fmtDate(next.date)} • {fmtTime(next.date)}</T></View>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Feather name="map-pin" size={12} color={C.y300} /><T size={11}>{next.area.split(',')[0]}</T></View>
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: C.p700, borderRadius: 6, padding: 8 }}>
-              <Feather name="clock" size={12} color={C.y300} /><T size={11}>{startsIn(next.date)}</T></View>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Feather name="calendar" size={12} color={C.t1} /><T size={11}>{fmtDate(next.date)} • {fmtTime(next.date)}</T></View>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Feather name="map-pin" size={12} color={C.t1} /><T size={11}>{next.area.split(',')[0]}</T></View>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: C.s2, borderRadius: 6, padding: 8 }}>
+              <Feather name="clock" size={12} color={C.t1} /><T size={11}>{startsIn(next.date)}</T></View>
           </Pressable>
         </Panel>
-      ) : <Panel><T color={C.p700}>No upcoming bookings. Reserve a table from Home.</T></Panel>}
+      ) : <Panel><T color={C.t2}>No upcoming bookings. Reserve a table from Home.</T></Panel>}
       {rest.length > 0 && (
         <Panel title="Upcoming Events">
           <MenuList items={rest.map(e => [e.title, () => router.push('/event/' + e._id), `${fmtDate(e.date)} • ${fmtTime(e.date)}`])} />

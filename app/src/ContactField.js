@@ -12,7 +12,7 @@ const toValue = (kind, raw) => (kind === 'email' ? raw.trim().toLowerCase() : to
 
 const VIA = { sms: 'by SMS', whatsapp: 'on WhatsApp', email: 'by email' };
 
-export default function ContactField({ kind, value, verified, onVerified, style, hintColor = C.p700 }) {
+export default function ContactField({ kind, value, verified, onVerified, style, hintColor = C.t3 }) {
   const [text, setText] = useState(kind === 'phone' ? phoneDigits(value) : value || ''), [sent, setSent] = useState(''), [code, setCode] = useState('');
   const [touched, setTouched] = useState(false);
   const error = kind === 'phone' ? phoneError(text) : emailError(text);
@@ -36,8 +36,8 @@ export default function ContactField({ kind, value, verified, onVerified, style,
   };
   const Small = ({ label, onPress, disabled }) => (
     <Pressable onPress={onPress} disabled={disabled} style={{ paddingHorizontal: 14, height: 36, borderRadius: 18, justifyContent: 'center',
-      backgroundColor: C.y300, opacity: disabled ? 0.5 : 1 }}>
-      <T size={12} med color={C.maroon}>{label}</T>
+      backgroundColor: C.accent, opacity: disabled ? 0.5 : 1 }}>
+      <T size={12} med color={C.accentInk}>{label}</T>
     </Pressable>);
 
   return (
@@ -51,10 +51,10 @@ export default function ContactField({ kind, value, verified, onVerified, style,
         </View>
         {!sent && <Small label="Verify" onPress={() => send(false)} disabled={busy || !!error} />}
       </View>
-      {!sent && <FieldError msg={touched && text ? error : ''} color={hintColor === C.p700 ? C.p700 : C.pink} />}
+      {!sent && <FieldError msg={touched && text ? error : ''} />}
       {sent ? (
-        <View style={{ gap: 6, padding: 10, borderRadius: R.s, backgroundColor: C.maroon }}>
-          <T size={11} color={C.y100} style={{ textAlign: 'left' }}>Enter the 4-digit code we sent {VIA[via] ? VIA[via] + ' ' : ''}to {sent}.</T>
+        <View style={{ gap: 6, padding: 10, borderRadius: R.s, backgroundColor: C.s1 }}>
+          <T size={11} color={C.t1} style={{ textAlign: 'left' }}>Enter the 4-digit code we sent {VIA[via] ? VIA[via] + ' ' : ''}to {sent}.</T>
           {dev ? <T size={11} style={{ textAlign: 'left' }}>Dev mode: your code is {dev}</T> : null}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
@@ -63,7 +63,7 @@ export default function ContactField({ kind, value, verified, onVerified, style,
             </View>
             <Small label="Confirm" onPress={confirm} disabled={busy || code.length < 4} />
           </View>
-          <Pressable onPress={() => send(true)} disabled={busy}><T size={11} color={C.pink} style={{ textAlign: 'left', textDecorationLine: 'underline' }}>
+          <Pressable onPress={() => send(true)} disabled={busy}><T size={11} color={C.t2} style={{ textAlign: 'left', textDecorationLine: 'underline' }}>
             {kind === 'phone' ? "Didn't get it? Resend on WhatsApp" : 'Resend code'}</T></Pressable>
         </View>
       ) : <T size={11} color={hintColor} style={{ textAlign: 'left' }}>{value ? 'Not verified yet. Tap Verify to confirm it with a code.' : `Add your ${what} and confirm it with a code.`}</T>}

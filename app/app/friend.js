@@ -6,7 +6,7 @@ import { Screen, H, T, Btn, Avatar, Toggle, Chip, IconBtn, CloseBtn } from '../s
 import { api, photoUrl } from '../src/api';
 import { C, R } from '../src/theme';
 
-const Box = ({ children }) => <View style={{ borderWidth: 1, borderColor: C.pink, borderRadius: R.s, backgroundColor: C.p700, padding: 12, gap: 10 }}>{children}</View>;
+const Box = ({ children }) => <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.s, backgroundColor: C.s2, padding: 12, gap: 10 }}>{children}</View>;
 const short = id => ({ drink10: '10% OFF Drink', meal20: '20% OFF Meal', matcha: 'Free Matcha' }[id] || id);
 
 // 09.04 / 09.07 / 09.10 Friend profile.
@@ -28,20 +28,20 @@ export default function Friend() {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <T size={12} style={{ flex: 1, textAlign: 'left' }}>{label}</T>
-        <IconBtn name="plus" size={22} bg={C.y300} color={C.maroon} label={'Add ' + label} onPress={onAdd} />
+        <IconBtn name="plus" size={32} bg={C.bg} color={C.t1} label={'Add ' + label} onPress={onAdd} />
       </View>
       {items.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{items.map(x => <Chip key={x} label={x} onRemove={() => onRemove(x)} />)}</View>}
     </View>);
   const Bound = ({ title, sub, value, k }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flex: 1 }}><T size={12} med color={C.y100} style={{ textAlign: 'left' }}>{title}</T><T size={10} style={{ textAlign: 'left' }}>{sub}</T></View>
+      <View style={{ flex: 1 }}><T size={12} med color={C.t1} style={{ textAlign: 'left' }}>{title}</T><T size={10} style={{ textAlign: 'left' }}>{sub}</T></View>
       <Toggle value={value} onChange={v => update({ [k]: v })} />
     </View>);
   return (
     <Screen><View style={{ gap: 14 }}>
-      <View style={{ alignItems: 'flex-end' }}><CloseBtn bg={C.y300} color={C.maroon} onPress={() => router.back()} /></View>
-      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} uri={photoUrl(f.user)} /><H size={16} color={C.y300}>{name}</H>
-        {f.user.userId ? <T size={11} color={C.p50} selectable>6Flames ID {f.user.userId}</T> : null}</View>
+      <View style={{ alignItems: 'flex-end' }}><CloseBtn bg={C.bg} color={C.t1} onPress={() => router.back()} /></View>
+      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} uri={photoUrl(f.user)} /><H size={16} color={C.t1}>{name}</H>
+        {f.user.userId ? <T size={11} color={C.t2} selectable>6Flames ID {f.user.userId}</T> : null}</View>
       <T size={12} style={{ textAlign: 'left' }}>Shared with {first}</T>
       <Box>
         <Line label="Activities" items={f.activities} onAdd={() => router.push('/activities?uid=' + uid)}

@@ -39,6 +39,12 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
   It is baked in at build time, so redeploy after changing it.
 - Deploy, then set `CORS_ORIGIN` on the API project to this URL and redeploy the API.
 
+### Pods (table chats)
+- Every event has a group chat for everyone with a seat (their own booking or an invite). Open it from the **Pods** tab or **Open table chat** on a booked event.
+- People see first names only. Someone who cancels their booking can still read the chat but can't post. Messages are up to 500 characters, at most one every 2 seconds.
+- The app checks for new messages every 4 seconds while a chat is open (no websockets needed on Vercel).
+- Set an event's `prompts` (a list of short questions) to show conversation starters; events without them show three default questions.
+
 ### Notes
 - Payments are still a demo (no money is taken). Wire a real gateway in `POST /events/:id/book` before charging anyone.
 - Demo people and extra demo events are only seeded when `NODE_ENV` is not `production`.

@@ -8,7 +8,7 @@ import { C } from '../src/theme';
 export default function Notifications() {
   const router = useRouter();
   return (
-    <Screen bg={C.y300}><View style={{ gap: 18 }}>
+    <Screen bg={C.bg}><View style={{ gap: 18 }}>
       <TitleBar title="Notifications" onClose={() => router.back()} />
       <Panel><MenuList items={[['Friend Request', () => router.push('/requests')], ['Event Reminder', () => router.push('/reminders')]]} /></Panel>
     </View></Screen>
