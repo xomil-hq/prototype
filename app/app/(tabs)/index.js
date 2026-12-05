@@ -59,9 +59,10 @@ export default function Home() {
           </>)}
         </Panel>)}
       <Panel title="Trending Events" action={<IconBtn name="refresh-cw" size={32} label="Refresh" onPress={load} />}>
-        <Grid cols={desktop ? Math.max(cols, 2) : 1} gap={desktop ? 16 : 12}>
-          {events.map((ev, i) => <Enter key={ev._id} index={i} style={desktop ? { flex: 1 } : null}><EventCard ev={ev} style={desktop ? { flex: 1 } : null} onPress={() => router.push('/event/' + ev._id)} /></Enter>)}
-        </Grid>
+        {/* One entrance for the whole list once it has loaded; cards don't stagger on a screen seen every day. */}
+        <Enter key={events.length ? 'loaded' : 'empty'}><Grid cols={desktop ? Math.max(cols, 2) : 1} gap={desktop ? 16 : 12}>
+          {events.map(ev => <EventCard key={ev._id} ev={ev} style={desktop ? { flex: 1 } : null} onPress={() => router.push('/event/' + ev._id)} />)}
+        </Grid></Enter>
         {!events.length && <T color={C.t2}>No events found.</T>}
       </Panel>
     </View></Screen>

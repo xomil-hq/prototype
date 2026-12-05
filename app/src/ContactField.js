@@ -35,7 +35,7 @@ export default function ContactField({ kind, value, verified, onVerified, style,
     catch (e) { Alert.alert('Could not verify', e.message); setCode(''); } finally { setBusy(false); }
   };
   const Small = ({ label, onPress, disabled }) => (
-    <Pressable onPress={onPress} disabled={disabled} style={{ paddingHorizontal: 14, height: 36, borderRadius: 18, justifyContent: 'center',
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={4} style={{ paddingHorizontal: 14, height: 36, borderRadius: 18, justifyContent: 'center',
       backgroundColor: C.accent, opacity: disabled ? 0.5 : 1 }}>
       <T size={12} med color={C.accentInk}>{label}</T>
     </Pressable>);

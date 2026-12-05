@@ -39,11 +39,12 @@ export default function Pods() {
   const up = (pods || []).filter(p => p.status === 'seated' && !p.past);
   const past = (pods || []).filter(p => p.status === 'seated' && p.past);
   const left = (pods || []).filter(p => p.status === 'left');
+  // One entrance per section once its rows have loaded; rows inside it don't stagger (this tab is opened often).
   const section = (title, list, note) => list.length ? (
-    <View style={{ gap: 8 }}>
+    <Enter style={{ gap: 8 }}>
       <SecH note={note}>{title}</SecH>
-      <Grid cols={desktop ? 2 : 1} gap={8}>{list.map((p, i) => <Enter key={p.event._id} index={i}><PodRow pod={p} onPress={() => open(p)} /></Enter>)}</Grid>
-    </View>) : null;
+      <Grid cols={desktop ? 2 : 1} gap={8}>{list.map(p => <PodRow key={p.event._id} pod={p} onPress={() => open(p)} />)}</Grid>
+    </Enter>) : null;
   return (
     <Screen wide><View style={{ gap: 4 }}>
       <H size={32} style={{ textAlign: 'left', marginTop: 8 }}>Pods</H>

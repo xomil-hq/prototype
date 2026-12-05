@@ -29,14 +29,14 @@ export const VARIANTS = {
   linen: {
     label: 'Linen', note: 'Daylight version of the room: warm paper, burgundy ink. Same type, same tangerine.',
     C: { bg: '#F7F0E6', s1: '#EFE4D6', s2: '#E6D7C6', s3: '#D9C6B2', line: '#DCCBB9',
-      t1: '#2A1316', t2: '#5E4740', t3: '#7A625A',
-      accent: '#E8602F', accentHover: '#F0733F', accentInk: '#1C0A0C', ok: '#4E7A3A', warn: '#A35F0A' },
+      t1: '#2A1316', t2: '#5E4740', t3: '#6B544C',
+      accent: '#E8602F', accentHover: '#F0733F', accentInk: '#1C0A0C', ok: '#3B6329', warn: '#874C05' },
     F: FONTS, R: RADII, V: { motion: 'full', stripe: 'bar', bar: 'dark' },
   },
   quiet: {
     label: 'Quieter', note: 'Less saturation, softer accent, shorter and calmer motion. For long evenings.',
     C: { bg: '#191314', s1: '#241C1D', s2: '#2E2526', s3: '#3B3132', line: '#3E3435',
-      t1: '#EDE5DD', t2: '#C2B5AC', t3: '#978A83',
+      t1: '#EDE5DD', t2: '#C2B5AC', t3: '#A09389',
       accent: '#D9704A', accentHover: '#E3805B', accentInk: '#191314', ok: '#8FA882', warn: '#CFA060' },
     F: FONTS, R: RADII, V: { motion: 'subtle', stripe: 'bar', bar: 'light' },
   },

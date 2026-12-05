@@ -6,7 +6,7 @@ import MaterialCommunityIcons from './FlamesIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, R } from './theme';
 import { useLayout } from './layout';
-import { Press, useFollow, useMotion, EASE_OUT } from './motion';
+import { Press, useFollow, useMotion, EASE_IN_OUT } from './motion';
 
 // Page container. Phones: full width. Tablets: a centered 600px column.
 // Desktop: a wider centered container (`wide` for the tab screens) with roomier padding.
@@ -124,11 +124,11 @@ export function FlamesBar({ lit = 1 }) {
   );
 }
 
-// The knob slides across (180ms ease-out) and the track colour follows it.
+// The knob slides across (180ms ease-in-out: it's moving on screen) and the track colour follows it.
 export function Toggle({ value, onChange }) {
   const t = useFollow(value);
   return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}>
+    <Pressable onPress={() => onChange(!value)} hitSlop={10} accessibilityRole="switch" accessibilityState={{ checked: value }}>
       <Animated.View style={{ width: 44, height: 24, borderRadius: 12, padding: 3, backgroundColor: t.interpolate({ inputRange: [0, 1], outputRange: [C.s3, C.accent] }) }}>
         <Animated.View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: t.interpolate({ inputRange: [0, 1], outputRange: [C.t2, C.accentInk] }),
           transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }} />
@@ -147,7 +147,7 @@ export function Check({ on, color = C.accent }) {
 export const Chip = ({ label, onRemove, onPress, active, light }) => {
   const fg = active ? C.bg : C.t2;
   return (
-    <Press onPress={onPress || onRemove} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 999,
+    <Press onPress={onPress || onRemove} hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 999,
       backgroundColor: active ? C.t1 : light ? C.s2 : C.s1 }}>
       {onPress && !onRemove && <Feather name="plus" size={14} color={fg} />}
       <T size={14} med color={fg}>{label}</T>
@@ -156,7 +156,8 @@ export const Chip = ({ label, onRemove, onPress, active, light }) => {
 };
 
 // Pill switch with two options, e.g. Contacts | Met on 6Flames, Stickers | Gift Cards.
-// The cream pill slides to the chosen option (200ms ease-out) instead of jumping.
+// The cream pill slides to the chosen option (200ms ease-in-out) instead of jumping. It's absolute and
+// childless, so animating its width is cheap and keeps the round ends that scaleX would smear.
 export function Segments({ options, value, onChange }) {
   const m = useMotion();
   const [box, setBox] = React.useState({});
@@ -165,13 +166,13 @@ export function Segments({ options, value, onChange }) {
   React.useEffect(() => {
     if (!cur) return;
     if (m.level === 'off' || !placed.current) { placed.current = true; x.setValue(cur.x); w.setValue(cur.w); return; }
-    Animated.parallel([x, w].map((a, i) => Animated.timing(a, { toValue: i ? cur.w : cur.x, duration: Math.round(200 * m.k), easing: EASE_OUT, useNativeDriver: false }))).start();
+    Animated.parallel([x, w].map((a, i) => Animated.timing(a, { toValue: i ? cur.w : cur.x, duration: Math.round(200 * m.k), easing: EASE_IN_OUT, useNativeDriver: false }))).start();
   }, [cur?.x, cur?.w]);
   return (
     <View style={{ flexDirection: 'row', backgroundColor: C.s1, borderRadius: 999, padding: 4, alignSelf: 'center' }}>
       {cur ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, left: 0, height: 32, width: w, borderRadius: 999, backgroundColor: C.t1, transform: [{ translateX: x }] }} /> : null}
       {options.map(o => (
-        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="tab" accessibilityState={{ selected: value === o }}
+        <Pressable key={o} onPress={() => onChange(o)} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="tab" accessibilityState={{ selected: value === o }}
           onLayout={e => { const { x: lx, width } = e.nativeEvent.layout; setBox(b => ({ ...b, [o]: { x: lx, w: width } })); }}
           style={{ paddingHorizontal: 16, height: 32, borderRadius: 999, justifyContent: 'center' }}>
           <T size={14} med color={value === o ? C.bg : C.t2}>{o}</T>

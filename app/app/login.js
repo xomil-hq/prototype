@@ -22,7 +22,7 @@ export default function Login() {
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
   };
   const Tab = ({ m, icon }) => (
-    <Pressable onPress={() => { setMode(m); setVal(''); setTouched(false); }} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+    <Pressable onPress={() => { setMode(m); setVal(''); setTouched(false); }} hitSlop={7} accessibilityRole="tab" accessibilityLabel={'Log in with ' + m} accessibilityState={{ selected: mode === m }} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
       borderWidth: 1, borderColor: mode === m ? C.t2 : 'transparent' }}><Feather name={icon} size={16} color={C.t1} /></Pressable>
   );
   return (

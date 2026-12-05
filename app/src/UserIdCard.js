@@ -17,7 +17,7 @@ export default function UserIdCard({ userId, dark = true }) {
     Share.share({ message });
   };
   const Btn = ({ icon, label, onPress }) => (
-    <Pressable onPress={onPress} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: 14, borderWidth: 1, borderColor: fg }}>
+    <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: 14, borderWidth: 1, borderColor: fg }}>
       <Feather name={icon} size={12} color={fg} /><T size={11} color={fg}>{label}</T>
     </Pressable>);
   return (

@@ -89,7 +89,7 @@ export default function Pod() {
           {pod.prompts?.length ? (
             <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 16, gap: 8 }}>
               <T size={14} med style={{ textAlign: 'left' }}>Conversation starters</T>
-              {pod.prompts.map((q, i) => <T key={i} size={14} color={C.t2} style={{ textAlign: 'left' }}>{i + 1}. {q}</T>)}
+              {pod.prompts.map((q, i) => <T key={i} size={14} color={C.t2} style={{ textAlign: 'left' }}>{q}</T>)}
             </View>) : null}
 
           <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 12, gap: 8, minHeight: 180, justifyContent: 'flex-end', flexGrow: 1 }}>

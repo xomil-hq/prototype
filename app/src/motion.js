@@ -7,10 +7,11 @@ import { V, applyVariant, DEFAULT_VARIANT } from './theme';
 // - only transform and opacity move; colour changes are instant or follow the platform
 // - UI motion stays under 300ms; press feedback 100-160ms; exits run faster than entrances
 // - ease-out for anything entering or responding, never ease-in; nothing enters from scale(0)
-// - lists stagger 30-80ms apart, capped so a long list never waits on its tail
-// - with Reduce Motion on, transforms go away and only opacity stays
+// - one entrance per container; a stagger only on rarely-seen groups, with shrinking gaps, all done by ~300ms
+// - with Reduce Motion on, transforms and delays go away and only opacity stays
 export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1); // responses: press, toggle, segments
 export const ARRIVE = Easing.bezier(0.16, 1, 0.3, 1); // confident arrivals: content entering
+export const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1); // something already on screen moving to a new spot
 const native = Platform.OS !== 'web';
 
 // ---- Design variation + reduced motion, shared through context ----
@@ -36,21 +37,25 @@ export function DesignProvider({ children }) {
 export function useMotion() {
   const { reduced } = useDesign();
   const level = reduced ? 'off' : V.motion;
-  return { level, rise: level === 'full' ? 8 : level === 'subtle' ? 4 : 0, stagger: level === 'full' ? 40 : 24, k: level === 'subtle' ? 0.8 : 1 };
+  return { level, rise: level === 'full' ? 8 : level === 'subtle' ? 4 : 0, k: level === 'subtle' ? 0.8 : 1 };
 }
 
-// Fades and lifts its child into place once, on mount. `index` staggers items in a list.
+// Stagger delays with shrinking gaps (50, 40, 30, 20, 10ms): reads as one wave, not a metronome.
+const DELAYS = [0, 50, 90, 120, 140, 150];
+// Fades and lifts its child into place once, on mount. `index` staggers a rarely-seen group:
+// the lead rises furthest, later items less. Use one Enter per container for lists seen every day.
 export function Enter({ children, index = 0, style }) {
   const m = useMotion();
   const t = useRef(new Animated.Value(0)).current;
+  const i = Math.min(index, DELAYS.length - 1);
   useEffect(() => {
-    Animated.timing(t, { toValue: 1, duration: Math.round(260 * m.k), delay: Math.min(index, 6) * m.stagger, easing: ARRIVE, useNativeDriver: native }).start();
+    Animated.timing(t, { toValue: 1, duration: Math.round(260 * m.k), delay: m.level === 'off' ? 0 : Math.round(DELAYS[i] * m.k), easing: ARRIVE, useNativeDriver: native }).start();
   }, []);
-  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [m.rise, 0] });
+  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [Math.max(0, m.rise - i), 0] });
   return <Animated.View style={[{ opacity: t, transform: [{ translateY }] }, style]}>{children}</Animated.View>;
 }
 
-// Pressable that dips to 0.97 while held (160ms ease-out) and comes back a touch faster.
+// Pressable that dips to 0.97 while held (140ms ease-out) and snaps back faster (100ms).
 // Takes the same props as Pressable, including a style function of ({ hovered, pressed }).
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function Press({ style, children, scaleTo = 0.97, onPressIn, onPressOut, onHoverIn, onHoverOut, ...p }) {
@@ -61,8 +66,8 @@ export function Press({ style, children, scaleTo = 0.97, onPressIn, onPressOut, 
   const base = typeof style === 'function' ? style({ hovered, pressed }) : style;
   return (
     <AnimatedPressable {...p}
-      onPressIn={e => { setPressed(true); to(scaleTo, 160); onPressIn?.(e); }}
-      onPressOut={e => { setPressed(false); to(1, 120); onPressOut?.(e); }}
+      onPressIn={e => { setPressed(true); to(scaleTo, 140); onPressIn?.(e); }}
+      onPressOut={e => { setPressed(false); to(1, 100); onPressOut?.(e); }}
       onHoverIn={e => { setHovered(true); onHoverIn?.(e); }} onHoverOut={e => { setHovered(false); onHoverOut?.(e); }}
       style={[base, { transform: [{ scale: s }] }]}>
       {typeof children === 'function' ? children({ hovered, pressed }) : children}
@@ -71,12 +76,12 @@ export function Press({ style, children, scaleTo = 0.97, onPressIn, onPressOut, 
 }
 
 // Animated 0→1 value that follows `on` (toggles, selected states).
-export function useFollow(on, duration = 180) {
+export function useFollow(on, duration = 180, easing = EASE_IN_OUT) {
   const m = useMotion();
   const v = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => {
     if (m.level === 'off') return v.setValue(on ? 1 : 0);
-    Animated.timing(v, { toValue: on ? 1 : 0, duration: Math.round(duration * m.k), easing: EASE_OUT, useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: on ? 1 : 0, duration: Math.round(duration * m.k), easing, useNativeDriver: false }).start();
   }, [on]);
   return v;
 }
