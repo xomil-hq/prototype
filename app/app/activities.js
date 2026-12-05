@@ -37,7 +37,7 @@ export default function Activities() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{sugg.map(s => <Chip key={s} label={s} onPress={() => add(s)} />)}</View>
       </View>
       <View style={{ flex: 1, minHeight: 30 }} />
-      <Pressable onPress={save} accessibilityLabel="Save activities" style={{ alignSelf: 'flex-end', width: 48, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={save} hitSlop={4} accessibilityLabel="Save activities" style={{ alignSelf: 'flex-end', width: 48, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
         <Feather name="check" size={18} color={C.accentInk} /></Pressable>
     </View></Screen>
   );

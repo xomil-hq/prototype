@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, Image } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, Image, Animated } from 'react-native';
 import Svg, { Ellipse, Circle } from 'react-native-svg';
 import { Feather } from '@expo/vector-icons';
 import MaterialCommunityIcons from './FlamesIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, R } from './theme';
 import { useLayout } from './layout';
+import { Press, useFollow, useMotion, EASE_IN_OUT } from './motion';
 
 // Page container. Phones: full width. Tablets: a centered 600px column.
 // Desktop: a wider centered container (`wide` for the tab screens) with roomier padding.
@@ -29,7 +30,8 @@ export function Screen({ children, bg = C.bg, scroll = true, pad = 16, style, wi
 export const H = ({ children, size = 30, color = C.t1, style, numberOfLines, selectable }) => {
   const { scale } = useLayout();
   const fontSize = Math.round(size * scale);
-  return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: F.head, fontSize, lineHeight: Math.round(fontSize * 1.2), color, textAlign: 'center' }, style]}>{children}</Text>;
+  const track = F.head === F.med ? -0.02 * fontSize : 0; // a sans display face reads better slightly tight
+  return <Text numberOfLines={numberOfLines} selectable={selectable} style={[{ fontFamily: F.head, fontSize, lineHeight: Math.round(fontSize * 1.2), letterSpacing: track, color, textAlign: 'center' }, style]}>{children}</Text>;
 };
 export const T = ({ children, size = 14, color = C.t1, style, med, numberOfLines, selectable }) => {
   const { scale } = useLayout();
@@ -66,12 +68,12 @@ export function Btn({ label, onPress, icon, secondary, disabled, style, textColo
   const light = secondary;
   const fg = disabled ? C.t3 : textColor || (light ? C.t1 : C.accentInk);
   return (
-    <Pressable onPress={onPress} disabled={disabled}
+    <Press onPress={onPress} disabled={disabled} accessibilityRole="button"
       style={({ hovered, pressed }) => [{ alignSelf: 'center', minWidth: 120, height: 48, paddingHorizontal: 20, borderRadius: R.s, alignItems: 'center', justifyContent: 'center',
         flexDirection: 'row', gap: 8, backgroundColor: disabled ? C.s2 : light ? (hovered || pressed ? C.s3 : C.s2) : (hovered || pressed ? C.accentHover : C.accent) }, style]}>
       {label ? <Text style={{ fontFamily: F.med, fontSize: 16, color: fg }}>{label}</Text> : null}
       {icon ? <Feather name={icon} size={18} color={fg} /> : null}
-    </Pressable>
+    </Press>
   );
 }
 export const Field = props =>
@@ -79,7 +81,7 @@ export const Field = props =>
     style={[{ backgroundColor: C.s1, borderColor: C.line, borderWidth: 1, borderRadius: R.s, height: 48, paddingHorizontal: 12,
       color: C.t1, fontFamily: F.body, fontSize: 16, outlineStyle: 'none' }, props.style]} />;
 export const Card = ({ children, style, onPress, dark }) => {
-  const P = onPress ? Pressable : View;
+  const P = onPress ? Press : View;
   return <P onPress={onPress} style={[{ backgroundColor: dark ? C.s2 : C.s1, borderRadius: R.m, padding: 16 }, style]}>{children}</P>;
 };
 export const Sheet = ({ children }) =>
@@ -88,11 +90,11 @@ export const Sheet = ({ children }) =>
 // ---- Shared pieces ----
 const round = (size, bg) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' });
 export const CloseBtn = ({ onPress, bg = C.s2, color = C.t1 }) =>
-  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel="Close" style={round(40, bg)}><Feather name="x" size={20} color={color} /></Pressable>;
+  <Press onPress={onPress} hitSlop={6} scaleTo={0.95} accessibilityLabel="Close" style={round(40, bg)}><Feather name="x" size={20} color={color} /></Press>;
 export const BackBtn = ({ onPress, bg = C.s2, color = C.t1 }) =>
-  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel="Back" style={round(40, bg)}><Feather name="chevron-left" size={20} color={color} /></Pressable>;
+  <Press onPress={onPress} hitSlop={6} scaleTo={0.95} accessibilityLabel="Back" style={round(40, bg)}><Feather name="chevron-left" size={20} color={color} /></Press>;
 export const IconBtn = ({ name, onPress, size = 40, bg = C.s2, color = C.t1, label }) =>
-  <Pressable onPress={onPress} hitSlop={6} accessibilityLabel={label || name} style={round(size, bg)}><Feather name={name} size={Math.round(size / 2)} color={color} /></Pressable>;
+  <Press onPress={onPress} hitSlop={6} scaleTo={0.95} accessibilityLabel={label || name} style={round(size, bg)}><Feather name={name} size={Math.round(size / 2)} color={color} /></Press>;
 
 // Display-type page title on the left with optional back / close buttons.
 export function TitleBar({ title, onClose, onBack, color = C.t1, size = 32 }) {
@@ -122,11 +124,15 @@ export function FlamesBar({ lit = 1 }) {
   );
 }
 
+// The knob slides across (180ms ease-in-out: it's moving on screen) and the track colour follows it.
 export function Toggle({ value, onChange }) {
+  const t = useFollow(value);
   return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
-      style={{ width: 44, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? C.accent : C.s3 }}>
-      <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: value ? C.accentInk : C.t2, alignSelf: value ? 'flex-end' : 'flex-start' }} />
+    <Pressable onPress={() => onChange(!value)} hitSlop={10} accessibilityRole="switch" accessibilityState={{ checked: value }}>
+      <Animated.View style={{ width: 44, height: 24, borderRadius: 12, padding: 3, backgroundColor: t.interpolate({ inputRange: [0, 1], outputRange: [C.s3, C.accent] }) }}>
+        <Animated.View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: t.interpolate({ inputRange: [0, 1], outputRange: [C.t2, C.accentInk] }),
+          transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }} />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -141,21 +147,34 @@ export function Check({ on, color = C.accent }) {
 export const Chip = ({ label, onRemove, onPress, active, light }) => {
   const fg = active ? C.bg : C.t2;
   return (
-    <Pressable onPress={onPress || onRemove} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 999,
+    <Press onPress={onPress || onRemove} hitSlop={4} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 999,
       backgroundColor: active ? C.t1 : light ? C.s2 : C.s1 }}>
       {onPress && !onRemove && <Feather name="plus" size={14} color={fg} />}
       <T size={14} med color={fg}>{label}</T>
       {onRemove && <Feather name="x" size={14} color={fg} />}
-    </Pressable>);
+    </Press>);
 };
 
 // Pill switch with two options, e.g. Contacts | Met on 6Flames, Stickers | Gift Cards.
+// The cream pill slides to the chosen option (200ms ease-in-out) instead of jumping. It's absolute and
+// childless, so animating its width is cheap and keeps the round ends that scaleX would smear.
 export function Segments({ options, value, onChange }) {
+  const m = useMotion();
+  const [box, setBox] = React.useState({});
+  const x = React.useRef(new Animated.Value(0)).current, w = React.useRef(new Animated.Value(0)).current, placed = React.useRef(false);
+  const cur = box[value];
+  React.useEffect(() => {
+    if (!cur) return;
+    if (m.level === 'off' || !placed.current) { placed.current = true; x.setValue(cur.x); w.setValue(cur.w); return; }
+    Animated.parallel([x, w].map((a, i) => Animated.timing(a, { toValue: i ? cur.w : cur.x, duration: Math.round(200 * m.k), easing: EASE_IN_OUT, useNativeDriver: false }))).start();
+  }, [cur?.x, cur?.w]);
   return (
     <View style={{ flexDirection: 'row', backgroundColor: C.s1, borderRadius: 999, padding: 4, alignSelf: 'center' }}>
+      {cur ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, left: 0, height: 32, width: w, borderRadius: 999, backgroundColor: C.t1, transform: [{ translateX: x }] }} /> : null}
       {options.map(o => (
-        <Pressable key={o} onPress={() => onChange(o)} style={{ paddingHorizontal: 16, height: 32, borderRadius: 999, justifyContent: 'center',
-          backgroundColor: value === o ? C.t1 : 'transparent' }}>
+        <Pressable key={o} onPress={() => onChange(o)} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="tab" accessibilityState={{ selected: value === o }}
+          onLayout={e => { const { x: lx, width } = e.nativeEvent.layout; setBox(b => ({ ...b, [o]: { x: lx, w: width } })); }}
+          style={{ paddingHorizontal: 16, height: 32, borderRadius: 999, justifyContent: 'center' }}>
           <T size={14} med color={value === o ? C.bg : C.t2}>{o}</T>
         </Pressable>))}
     </View>
@@ -167,14 +186,14 @@ export function MenuList({ items }) {
   return (
     <View style={{ backgroundColor: C.s1, borderRadius: R.m, overflow: 'hidden' }}>
       {items.map(([label, onPress, sub], i) => (
-        <Pressable key={label} onPress={onPress} style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12,
+        <Press key={label} onPress={onPress} scaleTo={0.98} style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12,
           borderTopWidth: i ? 1 : 0, borderTopColor: C.line, backgroundColor: hovered ? C.s2 : 'transparent' })}>
           <View style={{ flex: 1, gap: 2 }}>
             <T size={16} med style={{ textAlign: 'left' }}>{label}</T>
             {sub ? <T size={13} color={C.t2} style={{ textAlign: 'left' }}>{sub}</T> : null}
           </View>
           <Feather name="chevron-right" size={18} color={C.t3} />
-        </Pressable>))}
+        </Press>))}
     </View>
   );
 }

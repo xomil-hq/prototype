@@ -40,7 +40,7 @@ export default function Invite() {
       <H size={28} color={C.t1}>Add Flames to the Table</H>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
         <Segments options={['Contacts', 'Met on 6Flames']} value={tab} onChange={setTab} />
-        <Pressable onPress={() => { setSearch(!search); setTab('Met on 6Flames'); }} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => { setSearch(!search); setTab('Met on 6Flames'); }} hitSlop={8} accessibilityLabel="Search" style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Feather name="search" size={14} color={C.accentInk} /></Pressable>
       </View>
       {tab === 'Contacts' ? (<>

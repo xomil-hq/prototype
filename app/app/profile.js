@@ -12,7 +12,7 @@ import { dobError, formatDob } from '../src/validate';
 import { C } from '../src/theme';
 
 const Label = ({ children }) => <T size={12} color={C.t1} style={{ textAlign: 'left' }}>{children}</T>;
-const dark = { backgroundColor: C.s1, borderColor: C.line, borderRadius: 8 };
+const dark = () => ({ backgroundColor: C.s1, borderColor: C.line, borderRadius: 8 });
 
 // 10.02 Profile. The name is fixed after sign-up; a phone/email is locked once verified with a code.
 export default function Profile() {
@@ -60,16 +60,16 @@ export default function Profile() {
         </View>
         <UserIdCard userId={me?.userId} />
         <Label>Your name*</Label>
-        {nameLocked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." style={dark} />
-          : <Field value={name} onChangeText={setName} maxLength={60} style={dark} />}
+        {nameLocked ? <LockedField value={name} hint="Your name can't be changed after sign-up. Contact support if it's wrong." style={dark()} />
+          : <Field value={name} onChangeText={setName} maxLength={60} style={dark()} />}
         {me && <>
           <Label>Phone Number</Label>
-          <ContactField key={'p' + me.phone + me.phoneVerified} kind="phone" value={me.phone} verified={me.phoneVerified} onVerified={load} style={dark} />
+          <ContactField key={'p' + me.phone + me.phoneVerified} kind="phone" value={me.phone} verified={me.phoneVerified} onVerified={load} style={dark()} />
           <Label>Email ID</Label>
-          <ContactField key={'e' + me.email + me.emailVerified} kind="email" value={me.email} verified={me.emailVerified} onVerified={load} style={dark} />
+          <ContactField key={'e' + me.email + me.emailVerified} kind="email" value={me.email} verified={me.emailVerified} onVerified={load} style={dark()} />
         </>}
         <Label>Date of Birth*</Label>
-        <Field value={birthday} onChangeText={v => setBirthday(formatDob(v))} keyboardType="number-pad" maxLength={10} placeholder="YYYY-MM-DD" style={dark} />
+        <Field value={birthday} onChangeText={v => setBirthday(formatDob(v))} keyboardType="number-pad" maxLength={10} placeholder="YYYY-MM-DD" style={dark()} />
         <FieldError msg={birthday ? dobErr : ''} color={C.t2} />
       </Panel>
       <Btn label="Start Verification" icon="arrow-right" secondary disabled={!ok || busy} onPress={go} />

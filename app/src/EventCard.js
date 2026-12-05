@@ -4,11 +4,15 @@ import { Feather } from '@expo/vector-icons';
 import MaterialCommunityIcons from './FlamesIcon';
 import { H, T, Pill } from './ui';
 import { fmtDate, fmtTime } from './api';
-import { C, R, tableColor } from './theme';
+import { C, R, V, tableColor } from './theme';
+import { Press } from './motion';
 import { useLayout } from './layout';
 
 // The table's colour as data: a 4px stripe down the left edge.
-export const Stripe = ({ id }) => <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: tableColor(id)[0] }} />;
+// The Distilled variation shows it as a small dot in the gutter instead.
+export const Stripe = ({ id }) => V.stripe === 'dot'
+  ? <View pointerEvents="none" style={{ position: 'absolute', left: 8, top: 18, width: 6, height: 6, borderRadius: 3, backgroundColor: tableColor(id)[0] }} />
+  : <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: tableColor(id)[0] }} />;
 const seatsTone = n => (n < 1 ? 'warn' : n <= 2 ? 'warn' : 'ok');
 export const seatsLabel = n => (n > 0 ? `${n} seat${n === 1 ? '' : 's'} left` : 'Full');
 
@@ -16,7 +20,7 @@ export const seatsLabel = n => (n > 0 ? `${n} seat${n === 1 ? '' : 's'} left` : 
 export default function EventCard({ ev, onPress, style }) {
   const { desktop } = useLayout(), imgH = desktop ? 170 : 120;
   return (
-    <Pressable onPress={onPress} style={({ hovered, pressed }) => [{ backgroundColor: hovered || pressed ? C.s2 : C.s1, borderRadius: R.m, overflow: 'hidden', paddingVertical: 12, paddingRight: 16, paddingLeft: 20, gap: 4 }, style]}>
+    <Press onPress={onPress} scaleTo={0.98} style={({ hovered, pressed }) => [{ backgroundColor: hovered || pressed ? C.s2 : C.s1, borderRadius: R.m, overflow: 'hidden', paddingVertical: 12, paddingRight: 16, paddingLeft: 20, gap: 4 }, style]}>
       <Stripe id={ev._id} />
       {ev.image ? <Image source={{ uri: ev.image }} style={{ height: imgH, borderRadius: R.s, marginBottom: 8 }} /> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -31,7 +35,7 @@ export default function EventCard({ ev, onPress, style }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
         <Pill tone={seatsTone(ev.seats)}>{seatsLabel(ev.seats)}</Pill>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -46,7 +50,7 @@ export const InfoChips = ({ ev }) => (
 // Invite card (Home invites carousel, confirmation): Flames "feature" card.
 export function InviteCard({ ev, onPress, footer = true, badge, style }) {
   return (
-    <Pressable onPress={onPress} style={({ hovered, pressed }) => [{ backgroundColor: hovered || pressed ? C.s2 : C.s1, borderRadius: R.m, overflow: 'hidden', marginTop: badge ? 22 : 0 }, style]}>
+    <Press onPress={onPress} scaleTo={0.98} style={({ hovered, pressed }) => [{ backgroundColor: hovered || pressed ? C.s2 : C.s1, borderRadius: R.m, overflow: 'hidden', marginTop: badge ? 22 : 0 }, style]}>
       <Stripe id={ev._id} />
       {badge && (
         <View style={{ alignSelf: 'center', marginTop: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: C.s3, alignItems: 'center', justifyContent: 'center' }}>
@@ -60,6 +64,6 @@ export function InviteCard({ ev, onPress, footer = true, badge, style }) {
         <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginLeft: 20, marginRight: 16, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
           <Feather name="bell" size={13} color={C.t2} /><T size={14} color={C.t2}>Reply by 4:00 PM today</T>
         </View>)}
-    </Pressable>
+    </Press>
   );
 }

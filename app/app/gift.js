@@ -26,7 +26,7 @@ export default function Gift() {
       {GIFT_CARDS.map(g => <GiftCard key={g.id} g={g} selected={sel === g.id} onPress={() => setSel(sel === g.id ? null : g.id)} />)}
       <View style={{ flex: 1, minHeight: 30 }} />
       {sel && (
-        <Pressable onPress={send} accessibilityLabel="Send gift" style={{ alignSelf: 'flex-end', width: 48, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={send} hitSlop={4} accessibilityLabel="Send gift" style={{ alignSelf: 'flex-end', width: 48, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Feather name="gift" size={18} color={C.accentInk} /></Pressable>)}
     </View></Screen>
   );

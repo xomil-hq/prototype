@@ -60,7 +60,7 @@ export default function EventDetail() {
           <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ width: 54, alignItems: 'center', gap: 6 }}>
               {i === 0 && <T size={9} color={C.t2}>{s.place}</T>}
-              <Pressable onPress={() => setTip(true)} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.s2, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => setTip(true)} hitSlop={11} accessibilityLabel="What's this?" style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.s2, alignItems: 'center', justifyContent: 'center' }}>
                 <Feather name="lock" size={11} color={C.t1} /></Pressable>
               {multi && i < ev.stops.length - 1 && <View style={{ width: 2, flex: 1, backgroundColor: C.s2 }} />}
             </View>
