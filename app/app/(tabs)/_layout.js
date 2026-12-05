@@ -5,7 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import M from '../../src/FlamesIcon';
 import { Logo, T } from '../../src/ui';
 import { useLayout } from '../../src/layout';
-import { C } from '../../src/theme';
+import { C, F } from '../../src/theme';
 
 // [icon, label, Feather?]
 const TABS = { experience: ['fire', 'Experience'], index: ['table-furniture', 'Home'], pods: ['message-circle', 'Pods', true], flames: ['auto-fix', 'Your Flames'] };
@@ -41,7 +41,7 @@ export default function TabsLayout() {
     <Tabs
       tabBar={desktop ? props => <Sidebar {...props} /> : undefined}
       screenOptions={{ headerShown: false, tabBarActiveTintColor: C.t1, tabBarInactiveTintColor: C.t3,
-        tabBarLabelStyle: { fontFamily: 'InstrumentSans_600SemiBold', fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: F.med, fontSize: 12 },
         tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarStyle: { backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line, height: 68, paddingTop: 6 }, sceneStyle: { backgroundColor: C.bg } }}>
       <Tabs.Screen name="experience" options={tab('experience')} />

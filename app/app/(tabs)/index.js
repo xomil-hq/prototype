@@ -3,6 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, H, T, Field, Panel, IconBtn, Grid } from '../../src/ui';
+import { Enter } from '../../src/motion';
 import EventCard, { InviteCard } from '../../src/EventCard';
 import MeButton from '../../src/MeButton';
 import { api } from '../../src/api';
@@ -59,7 +60,7 @@ export default function Home() {
         </Panel>)}
       <Panel title="Trending Events" action={<IconBtn name="refresh-cw" size={32} label="Refresh" onPress={load} />}>
         <Grid cols={desktop ? Math.max(cols, 2) : 1} gap={desktop ? 16 : 12}>
-          {events.map(ev => <EventCard key={ev._id} ev={ev} style={desktop ? { flex: 1 } : null} onPress={() => router.push('/event/' + ev._id)} />)}
+          {events.map((ev, i) => <Enter key={ev._id} index={i} style={desktop ? { flex: 1 } : null}><EventCard ev={ev} style={desktop ? { flex: 1 } : null} onPress={() => router.push('/event/' + ev._id)} /></Enter>)}
         </Grid>
         {!events.length && <T color={C.t2}>No events found.</T>}
       </Panel>

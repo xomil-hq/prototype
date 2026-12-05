@@ -7,12 +7,13 @@ import { TableViz } from '../../src/TableViz';
 import { api, fmtDate, fmtTime } from '../../src/api';
 import { C, R } from '../../src/theme';
 import { useLayout } from '../../src/layout';
+import { Press, Enter } from '../../src/motion';
 
 // One row per table you have (or had) a seat at: title, when, how many are seated, the last message.
 function PodRow({ pod, onPress }) {
   const { event: ev, last } = pod;
   return (
-    <Pressable onPress={onPress} style={({ hovered, pressed }) => ({ backgroundColor: hovered || pressed ? C.s2 : C.s1, borderRadius: R.m, overflow: 'hidden',
+    <Press onPress={onPress} scaleTo={0.98} style={({ hovered, pressed }) => ({ backgroundColor: hovered || pressed ? C.s2 : C.s1, borderRadius: R.m, overflow: 'hidden',
       paddingVertical: 12, paddingRight: 16, paddingLeft: 20, flexDirection: 'row', gap: 12, alignItems: 'center' })}>
       <Stripe id={ev._id} />
       <View style={{ flex: 1, gap: 4 }}>
@@ -26,7 +27,7 @@ function PodRow({ pod, onPress }) {
         {pod.members ? <TableViz members={pod.members} capacity={pod.capacity} me={pod.me} size={72} /> : <T size={16} med>{pod.people}</T>}
         <T size={12} color={C.t3}>{pod.people} at the table</T>
       </View>
-    </Pressable>);
+    </Press>);
 }
 
 // Pods: every table becomes a group chat. Chat before the night, plan the rematch after.
@@ -41,7 +42,7 @@ export default function Pods() {
   const section = (title, list, note) => list.length ? (
     <View style={{ gap: 8 }}>
       <SecH note={note}>{title}</SecH>
-      <Grid cols={desktop ? 2 : 1} gap={8}>{list.map(p => <PodRow key={p.event._id} pod={p} onPress={() => open(p)} />)}</Grid>
+      <Grid cols={desktop ? 2 : 1} gap={8}>{list.map((p, i) => <Enter key={p.event._id} index={i}><PodRow pod={p} onPress={() => open(p)} /></Enter>)}</Grid>
     </View>) : null;
   return (
     <Screen wide><View style={{ gap: 4 }}>

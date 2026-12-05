@@ -7,6 +7,7 @@ import { TableViz, Leader } from '../../src/TableViz';
 import { api, fmtDate, fmtTime, photoUrl } from '../../src/api';
 import { C, R, tableColor } from '../../src/theme';
 import { useLayout } from '../../src/layout';
+import { Enter } from '../../src/motion';
 
 const POLL_MS = 4000;
 const clock = d => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
@@ -17,7 +18,7 @@ export default function Pod() {
   const router = useRouter(), { id } = useLocalSearchParams(), { top, bottom } = useSafeAreaInsets(), { desktop } = useLayout();
   const [pod, setPod] = useState(null), [msgs, setMsgs] = useState([]), [err, setErr] = useState('');
   const [text, setText] = useState(''), [busy, setBusy] = useState(false), [view, setView] = useState('Chat');
-  const scroll = useRef(null), lastAt = useRef(null);
+  const scroll = useRef(null), lastAt = useRef(null), initial = useRef(null); // ids already there on open don't animate
   const back = () => (router.canGoBack() ? router.back() : router.replace('/pods'));
 
   const merge = list => setMsgs(prev => {
@@ -30,7 +31,7 @@ export default function Pod() {
     try {
       const r = await api(`/events/${id}/pod` + (!full && lastAt.current ? '?after=' + encodeURIComponent(lastAt.current) : ''));
       setPod(r); setErr('');
-      if (full) { lastAt.current = null; setMsgs([]); }
+      if (full) { lastAt.current = null; setMsgs([]); initial.current = new Set(r.messages.map(m => String(m._id))); }
       merge(r.messages);
     } catch (e) { if (full) setErr(e.message); }
   }, [id]);
@@ -93,13 +94,15 @@ export default function Pod() {
 
           <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 12, gap: 8, minHeight: 180, justifyContent: 'flex-end', flexGrow: 1 }}>
             {msgs.length ? msgs.map(m => {
-              if (m.system) return <T key={m._id} size={12} color={C.t3}>{m.text} · {clock(m.at)}</T>;
+              const fresh = initial.current && !initial.current.has(String(m._id));
+              const Wrap = fresh ? Enter : React.Fragment;
+              if (m.system) return <Wrap key={m._id}><T size={12} color={C.t3}>{m.text} · {clock(m.at)}</T></Wrap>;
               const mine = String(m.user) === String(pod.me);
               return (
-                <View key={m._id} style={{ maxWidth: '80%', alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? C.s3 : C.s2, borderRadius: R.m, paddingVertical: 8, paddingHorizontal: 12 }}>
+                <Wrap key={m._id}><View style={{ maxWidth: '80%', alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? C.s3 : C.s2, borderRadius: R.m, paddingVertical: 8, paddingHorizontal: 12 }}>
                   <T size={12} med color={C.t3} style={{ textAlign: 'left' }}>{mine ? 'You' : m.name} · {clock(m.at)}</T>
                   <T size={14} style={{ textAlign: 'left' }} selectable>{m.text}</T>
-                </View>);
+                </View></Wrap>);
             }) : <T size={14} color={C.t3} style={{ alignSelf: 'center', marginVertical: 'auto' }}>No messages yet. Introduce yourself before you meet.</T>}
           </View>
           </>}
