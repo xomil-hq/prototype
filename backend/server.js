@@ -413,7 +413,9 @@ app.get('/events/:id/pod', auth, wrap(async (req, res) => {
   const users = await User.find({ _id: { $in: [...new Set([...ids, ...msgs.map(m => String(m.user))])] } }, 'name photoV');
   const names = Object.fromEntries(users.map(u => [u.id, firstName(u)]));
   res.json({
-    event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date },
+    // Seats: `seats` on an event counts the ones still open, so capacity = seated + open.
+    event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date, price: ev.price, stops: ev.stops,
+      seatsLeft: Math.max(0, ev.seats || 0), capacity: ids.length + Math.max(0, ev.seats || 0) },
     canPost: access === 'seated', me: req.uid,
     members: users.filter(u => ids.includes(u.id)).map(u => ({ _id: u._id, name: names[u.id], photoV: u.photoV })),
     prompts: ev.prompts && ev.prompts.length ? ev.prompts : DEFAULT_PROMPTS,
