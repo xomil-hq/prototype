@@ -10,7 +10,7 @@ export default function Notifications() {
   return (
     <Screen bg={C.bg}><View style={{ gap: 18 }}>
       <TitleBar title="Notifications" onClose={() => router.back()} />
-      <Panel><MenuList items={[['Friend Request', () => router.push('/requests')], ['Event Reminder', () => router.push('/reminders')]]} /></Panel>
+      <Panel><MenuList items={[['Table Invites', () => router.push('/table-invites')], ['Friend Request', () => router.push('/requests')], ['Event Reminder', () => router.push('/reminders')]]} /></Panel>
     </View></Screen>
   );
 }

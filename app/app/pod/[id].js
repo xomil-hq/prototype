@@ -79,7 +79,7 @@ export default function Pod() {
               const [c] = tableColor(m._id), name = String(m._id) === String(pod.me) ? 'You' : m.name;
               return (
                 <View key={m._id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingLeft: 4, paddingRight: 12, borderRadius: 999, backgroundColor: C.s1 }}>
-                  <Avatar name={m.name} size={24} bg={c} color={C.accentInk} uri={photoUrl(m)} />
+                  <Avatar name={m.name} size={24} bg={c} color={C.accentInk} uri={photoUrl(m)} verified={m.verified} />
                   <T size={14} med>{name}</T>
                 </View>);
             })}

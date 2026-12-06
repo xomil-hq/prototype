@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Platform } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import { Screen, H, T, Btn, Avatar, Toggle, Chip, IconBtn, CloseBtn } from '../src/ui';
+import { Screen, H, T, Btn, Avatar, Toggle, Chip, IconBtn, CloseBtn, VerifiedTag } from '../src/ui';
 import { api, photoUrl } from '../src/api';
 import { C, R } from '../src/theme';
 
@@ -40,7 +40,8 @@ export default function Friend() {
   return (
     <Screen><View style={{ gap: 14 }}>
       <View style={{ alignItems: 'flex-end' }}><CloseBtn bg={C.bg} color={C.t1} onPress={() => router.back()} /></View>
-      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} uri={photoUrl(f.user)} /><H size={16} color={C.t1}>{name}</H>
+      <View style={{ alignItems: 'center', gap: 6 }}><Avatar name={name} size={64} uri={photoUrl(f.user)} verified={!!f.user.verifiedAt} /><H size={16} color={C.t1}>{name}</H>
+        {f.user.verifiedAt ? <VerifiedTag size={11} /> : null}
         {f.user.userId ? <T size={11} color={C.t2} selectable>6Flames ID {f.user.userId}</T> : null}</View>
       <T size={12} style={{ textAlign: 'left' }}>Shared with {first}</T>
       <Box>
