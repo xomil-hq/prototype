@@ -56,6 +56,12 @@ const messageSchema = new Schema({
 messageSchema.index({ event: 1, createdAt: -1 });
 const Message = model('Message', messageSchema);
 const MSG_MAX = 500, MSG_GAP_MS = 2000;
+// A table's chat opens 3 hours before the table starts. Until then the pod shows who's seated and
+// the plan, but no messages can be read or sent (seat notes wait and appear once it opens).
+const CHAT_OPENS_BEFORE_MS = 3 * 3600e3;
+const chatOpensAt = ev => new Date(+new Date(ev.date) - CHAT_OPENS_BEFORE_MS);
+const chatOpen = ev => !ev.date || Date.now() >= +chatOpensAt(ev);
+const opensText = ev => chatOpensAt(ev).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const DEFAULT_PROMPTS = ['What’s the best thing you ate this month?', 'What would you do with a free Saturday in the city?', 'What’s a small thing that made your week?'];
 
 // Login codes live in MongoDB (not memory) so they work across serverless instances.
@@ -395,9 +401,10 @@ app.get('/pods', auth, wrap(async (req, res) => {
       seatedIds(event._id)]);
     // Who's seated (ids and first names only) and the table's size, for the small table drawing.
     const members = (await User.find({ _id: { $in: people } }, 'name')).map(u => ({ _id: u._id, name: firstName(u) }));
+    const open = chatOpen(event);
     return { event: { _id: event._id, title: event.title, area: event.area, date: event.date }, status, people: people.length,
-      members, capacity: people.length + Math.max(0, event.seats || 0), me: req.uid,
-      past: +event.date < now, last: last ? { name: last.user ? firstName(last.user) : 'Someone', text: last.text, system: !!last.system, at: last.createdAt } : null };
+      members, capacity: people.length + Math.max(0, event.seats || 0), me: req.uid, chatOpen: open, opensAt: chatOpensAt(event),
+      past: +event.date < now, last: open && last ? { name: last.user ? firstName(last.user) : 'Someone', text: last.text, system: !!last.system, at: last.createdAt } : null };
   }));
   out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'left' ? 1 : -1) || (a.past - b.past) || (a.past ? b.event.date - a.event.date : a.event.date - b.event.date));
   res.json(out);
@@ -412,14 +419,15 @@ app.get('/events/:id/pod', auth, wrap(async (req, res) => {
   const q = { event: ev.id };
   const after = req.query.after && new Date(req.query.after);
   if (after && !isNaN(after)) q.createdAt = { $gt: after };
-  const msgs = (await Message.find(q).sort({ createdAt: -1 }).limit(100)).reverse();
+  const open = chatOpen(ev);
+  const msgs = open ? (await Message.find(q).sort({ createdAt: -1 }).limit(100)).reverse() : [];
   const users = await User.find({ _id: { $in: [...new Set([...ids, ...msgs.map(m => String(m.user))])] } }, 'name photoV');
   const names = Object.fromEntries(users.map(u => [u.id, firstName(u)]));
   res.json({
     // Seats: `seats` on an event counts the ones still open, so capacity = seated + open.
     event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date, price: ev.price, stops: ev.stops,
       seatsLeft: Math.max(0, ev.seats || 0), capacity: ids.length + Math.max(0, ev.seats || 0) },
-    canPost: access === 'seated', me: req.uid,
+    canPost: open && access === 'seated', seated: access === 'seated', chatOpen: open, opensAt: chatOpensAt(ev), me: req.uid,
     members: users.filter(u => ids.includes(u.id)).map(u => ({ _id: u._id, name: names[u.id], photoV: u.photoV })),
     prompts: ev.prompts && ev.prompts.length ? ev.prompts : DEFAULT_PROMPTS,
     messages: msgs.map(m => msgOut(m, names)) });
@@ -427,6 +435,9 @@ app.get('/events/:id/pod', auth, wrap(async (req, res) => {
 app.post('/events/:id/pod', auth, wrap(async (req, res) => {
   const access = await podAccess(req.params.id, req.uid);
   if (access !== 'seated') throw fail(403, access ? 'You gave up your seat, so this chat is read-only for you' : 'Save a seat at this table to join its chat');
+  const ev = await Event.findById(req.params.id, 'date');
+  if (!ev) throw fail(404, 'Event not found');
+  if (!chatOpen(ev)) throw fail(403, `The chat opens 3 hours before the table, on ${opensText(ev)}`);
   const text = String(req.body.text || '').trim().slice(0, MSG_MAX);
   if (!text) throw new Error('Write a message first');
   const prev = await Message.findOne({ event: req.params.id, user: req.uid, system: { $ne: true } }).sort({ createdAt: -1 });
