@@ -7,7 +7,8 @@ import { emailError, phoneError, phoneDigits, toPhone } from './validate';
 import { C, R } from './theme';
 
 // Phone or email on the profile. A verified one is read-only (it's how the person logs in).
-// An unverified one can be typed in, then confirmed with a code sent to it; once confirmed it's locked.
+// An unverified one can be typed in, then confirmed with a code sent to it (a phone's on WhatsApp);
+// once confirmed it's locked.
 const toValue = (kind, raw) => (kind === 'email' ? raw.trim().toLowerCase() : toPhone(raw));
 
 const VIA = { sms: 'by SMS', whatsapp: 'on WhatsApp', email: 'by email' };
@@ -20,12 +21,12 @@ export default function ContactField({ kind, value, verified, onVerified, style,
   const what = kind === 'email' ? 'email' : 'phone number';
   if (verified) return <LockedField value={value} hint={`Verified. You can log in with this ${what}.`} style={style} hintColor={hintColor} />;
 
-  // First send goes by SMS for phones; "Resend" asks for WhatsApp in case the SMS didn't arrive.
+  // A phone's code (and its resend) goes on WhatsApp; the server never uses SMS for it.
   const send = async resend => {
     const v = resend ? sent : toValue(kind, text);
     setBusy(true);
     try {
-      const r = await api('/me/contact/otp', { method: 'POST', body: { value: v, ...(resend && kind === 'phone' && { channel: 'whatsapp' }) } });
+      const r = await api('/me/contact/otp', { method: 'POST', body: { value: v } });
       setSent(v); setVia(r.sentVia || ''); setDev(r.devOtp || ''); setCode('');
     } catch (e) { Alert.alert('Could not send the code', e.message); } finally { setBusy(false); }
   };
@@ -47,7 +48,7 @@ export default function ContactField({ kind, value, verified, onVerified, style,
           <Field value={text} onChangeText={t => { setText(kind === 'phone' ? t.replace(/\D/g, '').slice(0, 10) : t); setSent(''); }}
             onBlur={() => setTouched(true)} editable={!busy} maxLength={kind === 'phone' ? 10 : 100}
             keyboardType={kind === 'email' ? 'email-address' : 'phone-pad'} autoCapitalize="none"
-            placeholder={kind === 'email' ? 'you@gmail.com' : '10-digit mobile number'} style={style} />
+            placeholder={kind === 'email' ? 'you@gmail.com' : '10-digit WhatsApp number'} style={style} />
         </View>
         {!sent && <Small label="Verify" onPress={() => send(false)} disabled={busy || !!error} />}
       </View>
@@ -66,7 +67,8 @@ export default function ContactField({ kind, value, verified, onVerified, style,
           <Pressable onPress={() => send(true)} disabled={busy}><T size={11} color={C.t2} style={{ textAlign: 'left', textDecorationLine: 'underline' }}>
             {kind === 'phone' ? "Didn't get it? Resend on WhatsApp" : 'Resend code'}</T></Pressable>
         </View>
-      ) : <T size={11} color={hintColor} style={{ textAlign: 'left' }}>{value ? 'Not verified yet. Tap Verify to confirm it with a code.' : `Add your ${what} and confirm it with a code.`}</T>}
+      ) : <T size={11} color={hintColor} style={{ textAlign: 'left' }}>{value ? 'Not verified yet. Tap Verify to confirm it with a code.'
+        : kind === 'phone' ? 'Add your WhatsApp number and confirm it with a code sent on WhatsApp.' : `Add your ${what} and confirm it with a code.`}</T>}
     </View>
   );
 }

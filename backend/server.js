@@ -170,7 +170,8 @@ const normId = raw => {
 // `key` names the code in the database; `to` is the phone/email it is sent to.
 // Real SMS/email when that channel is configured; in dev without a provider the code is 1234
 // and is returned to the app so you can test.
-// `channel`: for phones, 'whatsapp' asks for WhatsApp first (used by "Resend"); default is SMS first.
+// `channel`: for phones, 'whatsapp' asks for WhatsApp first; default is SMS first. Logins and Profile
+// both pass 'whatsapp' with `only`, so in practice phone codes go on WhatsApp and never by SMS.
 // `only`: send by that channel and nothing else (logging in with WhatsApp).
 async function issueCode(key, to, channel, only = false) {
   const waOnly = only && channel === 'whatsapp' && !to.includes('@');
@@ -254,14 +255,15 @@ const loginKey = u => u.loginWith || (u.phone ? 'phone' : 'email');
 const isVerified = (u, k) => !!u[k] && (!!u[k + 'Verified'] || loginKey(u) === k);
 const meView = u => u && { ...u.toObject(), loginWith: loginKey(u), phoneVerified: isVerified(u, 'phone'), emailVerified: isVerified(u, 'email') };
 
-// Add a phone/email from Profile: send a code to it, then confirm. Once verified it's locked.
+// Add a phone/email from Profile: send a code to it (a phone's goes on WhatsApp only), then confirm.
+// Once verified it's locked.
 app.post('/me/contact/otp', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
   if (!me) throw fail(401, 'Unauthorized');
   const value = normId(req.body.value), k = contactKey(value);
   if (isVerified(me, k)) throw fail(403, `Your ${k === 'email' ? 'email' : 'phone number'} is already verified and can't be changed.`);
   if (await User.exists({ _id: { $ne: me._id }, [k]: value })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
-  res.json(await issueCode(`link:${me.id}:${value}`, value, req.body.channel));
+  res.json(k === 'email' ? await issueCode(`link:${me.id}:${value}`, value) : await issueCode(`link:${me.id}:${value}`, value, 'whatsapp', true));
 }));
 app.post('/me/contact/verify', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
