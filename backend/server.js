@@ -444,28 +444,42 @@ async function closeInvite(query, status) {
   if (inv) await Event.updateOne({ _id: inv.event }, { $inc: { seats: 1 } });
   return inv;
 }
-// Invite Flames to your table. Each invite holds one of the table's remaining seats until they answer.
+// Each booking can bring ONE person: an invite waiting for an answer or one that was accepted both use it.
+// If the friend declines, or you take the invite back, you can invite someone else.
+const INVITES_PER_BOOKING = 1;
+const ONE_INVITE = 'You can invite only one person to a table.';
+// Invite a Flame to your table: { uids: [id] }. The invite holds one of the table's seats until they answer.
 app.post('/events/:id/invite', auth, wrap(async (req, res) => {
   const b = await Booking.findOne({ user: req.uid, event: req.params.id, status: 'confirmed' });
   if (!b) throw new Error('Book your own seat before inviting Flames');
   const when = await Event.findById(req.params.id, 'date');
   if (!when) throw fail(404, 'Event not found');
   if (+when.date < Date.now()) throw new Error('This table has already started');
-  const seated = new Set(await seatedIds(req.params.id));
-  const asked = new Set((await Invite.find({ event: req.params.id, from: req.uid, status: 'pending' }, 'to')).map(i => String(i.to)));
-  const uids = [...new Set((req.body.uids || []).map(String))]
-    .filter(u => mongoose.isValidObjectId(u) && u !== String(req.uid) && !seated.has(u) && !asked.has(u));
-  const people = await User.find({ _id: { $in: uids }, name: { $exists: true, $ne: '' } }, 'flames');
+  const state = async () => ({ booking: await b.populate('invited', PUBLIC), pending: await pendingInvitees(req.params.id, req.uid) });
+  const uids = [...new Set((req.body.uids || []).map(String))].filter(u => mongoose.isValidObjectId(u) && u !== String(req.uid));
+  if (uids.length > INVITES_PER_BOOKING) throw new Error(ONE_INVITE);
+  if (!uids.length) return res.json(await state());
+  const [uid] = uids;
+  const open = await Invite.find({ event: req.params.id, from: req.uid, status: 'pending' }, 'to');
+  if (open.some(i => String(i.to) === uid)) return res.json(await state()); // already invited them: nothing to do
+  if (b.invited.length + open.length >= INVITES_PER_BOOKING) throw fail(409, b.invited.length
+    ? `${ONE_INVITE} Your guest has already joined.` : `${ONE_INVITE} Take back your current invite to invite someone else.`);
+  if ((await seatedIds(req.params.id)).includes(uid)) throw new Error('They already have a seat at this table');
+  const person = await User.findOne({ _id: uid, name: { $exists: true, $ne: '' } }, 'flames');
+  if (!person) throw fail(404, 'That person was not found');
   // Someone who has blocked you doesn't receive your invite: it's recorded as declined and holds no seat.
-  const blockedYou = u => (u.flames || []).some(f => String(f.user) === String(req.uid) && f.blocked);
-  const send = people.filter(u => !blockedYou(u)), quiet = people.filter(blockedYou);
-  if (send.length) {
-    const ev = await Event.findOneAndUpdate({ _id: req.params.id, seats: { $gte: send.length } }, { $inc: { seats: -send.length } }, { new: true });
-    if (!ev) throw new Error(send.length > 1 ? 'There aren’t enough seats left for everyone you picked' : 'No seats left');
-    await Invite.insertMany(send.map(u => ({ event: req.params.id, from: req.uid, to: u._id })));
+  if ((person.flames || []).some(f => String(f.user) === String(req.uid) && f.blocked)) {
+    await Invite.create({ event: req.params.id, from: req.uid, to: person._id, status: 'declined', answeredAt: new Date() });
+    return res.json(await state());
   }
-  if (quiet.length) await Invite.insertMany(quiet.map(u => ({ event: req.params.id, from: req.uid, to: u._id, status: 'declined', answeredAt: new Date() })));
-  res.json({ booking: await b.populate('invited', PUBLIC), pending: await pendingInvitees(req.params.id, req.uid) });
+  if (!(await Event.findOneAndUpdate({ _id: req.params.id, seats: { $gte: 1 } }, { $inc: { seats: -1 } }, { new: true }))) throw new Error('No seats left');
+  const inv = await Invite.create({ event: req.params.id, from: req.uid, to: person._id });
+  // Two invites sent at the same moment (e.g. a double tap) could both pass the check above: undo this one.
+  if (b.invited.length + await Invite.countDocuments({ event: req.params.id, from: req.uid, status: 'pending' }) > INVITES_PER_BOOKING) {
+    await closeInvite({ _id: inv._id }, 'withdrawn');
+    throw fail(409, ONE_INVITE);
+  }
+  res.json(await state());
 }));
 // Take back an invite that hasn't been answered yet; its seat is freed.
 app.delete('/events/:id/invite/:uid', auth, wrap(async (req, res) => {

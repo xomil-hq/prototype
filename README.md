@@ -72,10 +72,11 @@ photo and XML are never stored or logged. Others see a Verified badge (profile, 
   The privacy notice (Privacy Policy -> Identity Verification) explains why and what is kept, per the DPDP Act, 2023.
 
 ### Table invites
-Inviting a Flame to your table now asks them first. They see the invite on Home (and in Notifications -> Table Invites)
-and accept or decline. Their seat is held while they decide; declining, you taking the invite back, or you giving up
-your own seat returns it. Accepting seats them and opens the table chat. Someone who has blocked you never receives
-your invite.
+Each booking can bring **one** person. Inviting a Flame asks them first: they see the invite on Home (and in
+Notifications -> Table Invites) and accept or decline. Their seat is held while they decide; declining, you taking the
+invite back, or you giving up your own seat returns it, and then you can invite someone else. Once your guest has
+accepted, your invite is used. Accepting seats them and opens the table chat. Someone who has blocked you never
+receives your invite (and it doesn't use up yours). Change `INVITES_PER_BOOKING` in `backend/server.js` to allow more.
 
 ### Notes
 - Payments are still a demo (no money is taken). Wire a real gateway in `POST /events/:id/book` before charging anyone.

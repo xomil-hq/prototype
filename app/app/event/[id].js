@@ -26,7 +26,7 @@ function StopCard({ stop, booked, invited, onPin }) {
       </View>
       <View>
         <Row icon="user" label="You" right={booked ? 'Going' : 'Pending'} done={booked} />
-        <Row icon="users" label="Your Exclusive Flames" right={`${invited}/5`} done={invited > 0} />
+        <Row icon="users" label="Your Exclusive Flame" right={`${Math.min(invited, 1)}/1`} done={invited > 0} />
       </View>
     </View>
   );
