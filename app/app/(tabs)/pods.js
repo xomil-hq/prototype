@@ -9,6 +9,8 @@ import { C, R } from '../../src/theme';
 import { useLayout } from '../../src/layout';
 import { Press, Enter } from '../../src/motion';
 
+const opensWhen = d => new Date(d).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
 // One row per table you have (or had) a seat at: title, when, how many are seated, the last message.
 function PodRow({ pod, onPress }) {
   const { event: ev, last } = pod;
@@ -20,7 +22,7 @@ function PodRow({ pod, onPress }) {
         <H size={20} style={{ textAlign: 'left' }} numberOfLines={1}>{ev.title}</H>
         <T size={14} color={C.t2} style={{ textAlign: 'left' }} numberOfLines={1}>{fmtDate(ev.date)}, {fmtTime(ev.date)} · {ev.area}</T>
         <T size={14} color={last ? C.t1 : C.t3} style={{ textAlign: 'left' }} numberOfLines={1}>
-          {last ? (last.system ? last.text : `${last.name}: ${last.text}`) : 'Say hi'}
+          {pod.chatOpen === false ? `Chat opens ${opensWhen(pod.opensAt)}` : last ? (last.system ? last.text : `${last.name}: ${last.text}`) : 'Say hi'}
         </T>
       </View>
       <View style={{ alignItems: 'center', gap: 2 }}>

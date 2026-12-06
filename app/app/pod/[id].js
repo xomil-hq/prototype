@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import { H, T, Btn, Field, BackBtn, Avatar, Segments } from '../../src/ui';
 import { TableViz, Leader } from '../../src/TableViz';
 import { api, fmtDate, fmtTime, photoUrl } from '../../src/api';
@@ -11,6 +12,7 @@ import { Enter } from '../../src/motion';
 
 const POLL_MS = 4000;
 const clock = d => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const opensWhen = d => new Date(d).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 // A table's group chat: who's seated, conversation starters, messages and a composer.
 // New messages arrive by polling every few seconds while the screen is open.
@@ -92,7 +94,14 @@ export default function Pod() {
               {pod.prompts.map((q, i) => <T key={i} size={14} color={C.t2} style={{ textAlign: 'left' }}>{q}</T>)}
             </View>) : null}
 
-          <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 12, gap: 8, minHeight: 180, justifyContent: 'flex-end', flexGrow: 1 }}>
+          {pod.chatOpen === false ? (
+            // Locked until 3 hours before the table. Polling keeps running, so it opens by itself.
+            <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 16, gap: 8, minHeight: 180, justifyContent: 'center', alignItems: 'center', flexGrow: 1 }}>
+              <Feather name="clock" size={22} color={C.t2} />
+              <T size={16} med>The chat opens 3 hours before the table</T>
+              <T size={14} color={C.t2}>{opensWhen(pod.opensAt)}. Until then, see who’s seated under Table.</T>
+            </View>
+          ) : <View style={{ backgroundColor: C.s1, borderRadius: R.m, padding: 12, gap: 8, minHeight: 180, justifyContent: 'flex-end', flexGrow: 1 }}>
             {msgs.length ? msgs.map(m => {
               const fresh = initial.current && !initial.current.has(String(m._id));
               const Wrap = fresh ? Enter : React.Fragment;
@@ -104,9 +113,9 @@ export default function Pod() {
                   <T size={14} style={{ textAlign: 'left' }} selectable>{m.text}</T>
                 </View></Wrap>);
             }) : <T size={14} color={C.t3} style={{ alignSelf: 'center', marginVertical: 'auto' }}>No messages yet. Introduce yourself before you meet.</T>}
-          </View>
+          </View>}
           </>}
-          {!pod.canPost && <T size={14} color={C.warn} style={{ textAlign: 'left' }}>You gave up your seat, so this chat is read-only for you. Save a seat again to rejoin the conversation.</T>}
+          {!(pod.seated ?? pod.canPost) && <T size={14} color={C.warn} style={{ textAlign: 'left' }}>You gave up your seat, so this chat is read-only for you. Save a seat again to rejoin the conversation.</T>}
           <Btn label="View table details" secondary style={{ alignSelf: 'stretch' }} onPress={() => router.push('/event/' + ev._id)} />
         </ScrollView>
 
@@ -130,7 +139,7 @@ export default function Pod() {
 function TableDetails({ pod }) {
   const ev = pod.event, others = pod.members.filter(m => String(m._id) !== String(pod.me)).map(m => m.name);
   const seated = pod.members.length, cap = ev.capacity || seated;
-  const note = pod.canPost
+  const note = (pod.seated ?? pod.canPost)
     ? 'The outlined seat is yours. ' + (others.length ? `Seated with ${others.slice(0, 4).join(', ')}${others.length > 4 ? ' and more' : ''}.` : 'You’re the first one here.')
     : 'You gave up your seat. Save it again from the table details while it’s free.';
   const stops = ev.stops || [];

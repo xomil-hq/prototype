@@ -42,6 +42,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 ### Pods (table chats)
 - Every event has a group chat for everyone with a seat (their own booking or an invite). Open it from the **Pods** tab or **Open table chat** on a booked event.
 - People see first names only. Someone who cancels their booking can still read the chat but can't post. Messages are up to 500 characters, at most one every 2 seconds.
+- A chat opens 3 hours before its table starts. Until then the pod shows who's seated and the plan, the Pods list says when the chat opens, and posting is refused (`CHAT_OPENS_BEFORE_MS` in `backend/server.js`). Seat notes written earlier appear once it opens.
 - The app checks for new messages every 4 seconds while a chat is open (no websockets needed on Vercel).
 - Set an event's `prompts` (a list of short questions) to show conversation starters; events without them show three default questions.
 
