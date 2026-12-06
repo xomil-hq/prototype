@@ -104,18 +104,19 @@ async function sendResend(to, code) {
 
 // Sends the code and returns the channel used: 'email' | 'sms' | 'whatsapp'.
 // For phones, `prefer` sets the order ('sms' default, 'whatsapp' for resends); if the first channel
-// isn't set up or fails, the other is tried.
-async function sendCode(id, code, prefer = 'sms') {
+// isn't set up or fails, the other is tried. `only` (WhatsApp login) uses that channel and nothing else.
+async function sendCode(id, code, prefer = 'sms', only = false) {
   if (isEmail(id)) { await (smtpReady() ? sendSmtp(id, code) : sendResend(id, code)); return 'email'; }
   const text = `Your 6Flames code is ${code}. It expires in 10 minutes.`;
   const order = (prefer === 'whatsapp' ? ['whatsapp', 'sms'] : ['sms', 'whatsapp'])
-    .filter(c => (c === 'whatsapp' ? whatsappReady() : smsOnlyReady()));
+    .filter(c => (c === 'whatsapp' ? whatsappReady() : smsOnlyReady()))
+    .filter(c => !only || c === prefer);
   let lastErr;
   for (const c of order) {
     try { await sendPhone(id, code, text, c === 'whatsapp'); return c; }
     catch (e) { lastErr = e; }
   }
-  throw lastErr || new Error('Phone codes are not available right now.');
+  throw lastErr || new Error(only && prefer === 'whatsapp' ? 'WhatsApp codes are not available right now. Log in with your email for now.' : 'Phone codes are not available right now.');
 }
 
-module.exports = { sendCode, channelReady };
+module.exports = { sendCode, channelReady, whatsappReady };

@@ -3,7 +3,7 @@ process.env.TZ = process.env.TZ || 'Asia/Kolkata'; // events are in Guwahati; Ve
 const crypto = require('crypto');
 const express = require('express'), cors = require('cors'), jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const { sendCode, channelReady } = require('./notify');
+const { sendCode, channelReady, whatsappReady } = require('./notify');
 const { Schema, model } = mongoose;
 const DEV = process.env.NODE_ENV !== 'production';
 if (!DEV && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32))
@@ -163,16 +163,19 @@ const normId = raw => {
 // Real SMS/email when that channel is configured; in dev without a provider the code is 1234
 // and is returned to the app so you can test.
 // `channel`: for phones, 'whatsapp' asks for WhatsApp first (used by "Resend"); default is SMS first.
-async function issueCode(key, to, channel) {
-  const real = channelReady(to);
-  if (!real && !DEV) throw fail(503, to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'Phone codes are not available right now. Try your email.');
+// `only`: send by that channel and nothing else (logging in with WhatsApp).
+async function issueCode(key, to, channel, only = false) {
+  const waOnly = only && channel === 'whatsapp' && !to.includes('@');
+  const real = waOnly ? whatsappReady() : channelReady(to);
+  if (!real && !DEV) throw fail(503, waOnly ? 'WhatsApp codes are not available right now. Log in with your email for now.'
+    : to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'Phone codes are not available right now. Try your email.');
   const prev = await Otp.findOne({ id: key });
   if (prev && Date.now() - prev.sentAt < RESEND_AFTER) throw fail(429, 'Please wait a few seconds before asking for a new code');
   const code = real ? String(crypto.randomInt(1000, 10000)) : '1234';
   await Otp.findOneAndUpdate({ id: key }, { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
   let sentVia = to.includes('@') ? 'email' : channel === 'whatsapp' ? 'whatsapp' : 'sms';
   if (real) {
-    try { sentVia = await sendCode(to, code, channel === 'whatsapp' ? 'whatsapp' : 'sms'); }
+    try { sentVia = await sendCode(to, code, channel === 'whatsapp' ? 'whatsapp' : 'sms', waOnly); }
     catch (e) { await Otp.deleteOne({ id: key }); throw fail(502, e.message); }
   }
   return { ok: true, sentVia, ...(!real && { devOtp: code }) };
@@ -191,9 +194,10 @@ async function checkCode(key, code) {
 const contactKey = v => (v.includes('@') ? 'email' : 'phone');
 
 // Login: a code to the phone/email; entering it signs in and marks that contact verified (locked).
+// WhatsApp login: { id: phone, channel: 'whatsapp', only: true } sends the code on WhatsApp only.
 app.post('/auth/otp', wrap(async (req, res) => {
   const id = normId(req.body.id);
-  res.json(await issueCode(id, id, req.body.channel));
+  res.json(await issueCode(id, id, req.body.channel, req.body.only === true));
 }));
 app.post('/auth/verify', wrap(async (req, res) => {
   const id = normId(req.body.id);
