@@ -46,7 +46,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 4. A Google sign-in finds the account with that Google id or that email, or creates a new one (email marked verified).
 
 ### Log in with WhatsApp
-- The login screen has three options: email, phone (SMS), and WhatsApp. With WhatsApp the code is sent on WhatsApp only, never by SMS, and so are resends.
+- The login screen offers email or WhatsApp (and Google when set up). There is no SMS login: a phone number's code, and every resend, goes on WhatsApp only. The API enforces this too.
 - Needs `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_FROM`. Real users also need `TWILIO_CONTENT_SID`: an approved WhatsApp authentication template whose `{{1}}` is the code. `backend/scripts/create-twilio-template.ps1` creates the template content and prints its SID. It then has to be submitted for WhatsApp approval in the Twilio Console.
 - Without WhatsApp set up, the API refuses WhatsApp login in production (503). Local dev uses the code 1234.
 

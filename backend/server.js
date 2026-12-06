@@ -201,11 +201,11 @@ async function checkCode(key, code) {
 }
 const contactKey = v => (v.includes('@') ? 'email' : 'phone');
 
-// Login: a code to the phone/email; entering it signs in and marks that contact verified (locked).
-// WhatsApp login: { id: phone, channel: 'whatsapp', only: true } sends the code on WhatsApp only.
+// Login: a code to the email, or to the phone on WhatsApp (phone logins never use SMS);
+// entering it signs in and marks that contact verified (locked).
 app.post('/auth/otp', wrap(async (req, res) => {
   const id = normId(req.body.id);
-  res.json(await issueCode(id, id, req.body.channel, req.body.only === true));
+  res.json(id.includes('@') ? await issueCode(id, id) : await issueCode(id, id, 'whatsapp', true));
 }));
 app.post('/auth/verify', wrap(async (req, res) => {
   const id = normId(req.body.id);
