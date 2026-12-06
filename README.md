@@ -78,6 +78,19 @@ invite back, or you giving up your own seat returns it, and then you can invite 
 accepted, your invite is used. Accepting seats them and opens the table chat. Someone who has blocked you never
 receives your invite (and it doesn't use up yours). Change `INVITES_PER_BOOKING` in `backend/server.js` to allow more.
 
+### Maps (where you're going)
+The location screen (event -> tap a stop's pin) shows a real map. People seated at the table (booked, or joined
+through an invite) see the exact place with **Directions** and **Open in Google Maps**; everyone else sees only the
+neighbourhood until they reserve. Stops marked "Revealed at check-in" stay hidden.
+- **No setup needed**: the web app shows OpenStreetMap. Places are looked up once with OSM's free Nominatim geocoder
+  (max 1 lookup a second, results saved on the event, see its [usage policy](https://operations.osmfoundation.org/policies/nominatim/))
+  and set `GEOCODER_USER_AGENT` on the API to your app name and contact. If a place isn't found, the neighbourhood is shown.
+  For heavier use, switch to a paid geocoder or the OSM tile policy's recommended providers.
+- **Google Maps**: set `EXPO_PUBLIC_GOOGLE_MAPS_KEY` on the web app project with the **Maps Embed API** enabled (free,
+  unlimited) and, for phones, the **Maps Static API**. Restrict the key to your domain. Redeploy the app after setting it.
+- **Exact pins**: add `address`, `lat` and `lng` to a stop in the event data; they're used as-is.
+- Coordinates are never included in `/events` or `/events/:id`; only `/events/:id/places` returns them, to seated people.
+
 ### Notes
 - Payments are still a demo (no money is taken). Wire a real gateway in `POST /events/:id/book` before charging anyone.
 - Demo people and extra demo events are only seeded when `NODE_ENV` is not `production`.
