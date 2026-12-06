@@ -11,7 +11,8 @@ const RESEND_SECONDS = 30;
 const sentText = via => ({ sms: 'by SMS', whatsapp: 'on WhatsApp', email: 'by email' }[via] || '');
 
 export default function Otp() {
-  const router = useRouter(), { id, dev, via: firstVia } = useLocalSearchParams();
+  const router = useRouter(), { id, dev, via: firstVia, wa } = useLocalSearchParams();
+  const waOnly = wa === '1'; // logged in with WhatsApp: resends stay on WhatsApp
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [wait, setWait] = useState(RESEND_SECONDS);
   const [devCode, setDevCode] = useState(dev), [via, setVia] = useState(firstVia || '');
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
@@ -27,7 +28,7 @@ export default function Otp() {
   // For phones, a resend goes to WhatsApp (in case the SMS didn't arrive); it falls back to SMS if needed.
   const resend = async () => {
     try {
-      const r = await api('/auth/otp', { method: 'POST', body: { id, ...(isPhone && { channel: 'whatsapp' }) } });
+      const r = await api('/auth/otp', { method: 'POST', body: { id, ...(isPhone && { channel: 'whatsapp' }), ...(waOnly && { only: true }) } });
       setDevCode(r.devOtp || ''); setVia(r.sentVia || ''); setWait(RESEND_SECONDS); setCode('');
     } catch (e) { Alert.alert('Could not resend', e.message); }
   };

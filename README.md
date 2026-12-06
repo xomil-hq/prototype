@@ -45,6 +45,11 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 3. API: set `GOOGLE_CLIENT_IDS` to the same ids, comma-separated. The API checks each sign-in token with Google and refuses tokens issued to any other client.
 4. A Google sign-in finds the account with that Google id or that email, or creates a new one (email marked verified).
 
+### Log in with WhatsApp
+- The login screen has three options: email, phone (SMS), and WhatsApp. With WhatsApp the code is sent on WhatsApp only, never by SMS, and so are resends.
+- Needs `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_FROM`. Real users also need `TWILIO_CONTENT_SID`: an approved WhatsApp authentication template whose `{{1}}` is the code. `backend/scripts/create-twilio-template.ps1` creates the template content and prints its SID. It then has to be submitted for WhatsApp approval in the Twilio Console.
+- Without WhatsApp set up, the API refuses WhatsApp login in production (503). Local dev uses the code 1234.
+
 ### Pods (table chats)
 - Every event has a group chat for everyone with a seat (their own booking or an invite). Open it from the **Pods** tab or **Open table chat** on a booked event.
 - People see first names only. Someone who cancels their booking can still read the chat but can't post. Messages are up to 500 characters, at most one every 2 seconds.
