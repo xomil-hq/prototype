@@ -8,32 +8,45 @@ import { api, photoUrl } from '../src/api';
 import { shareInvite } from '../src/store';
 import { C, R } from '../src/theme';
 
-const Row = ({ name, uri, right }) => (
+const Row = ({ name, uri, right, verified, note }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-    <Avatar name={name} uri={uri} size={26} bg={C.s1} /><T size={13} style={{ flex: 1, textAlign: 'left' }}>{name}</T>{right}
+    <Avatar name={name} uri={uri} size={26} bg={C.s1} verified={verified} />
+    <View style={{ flex: 1 }}><T size={13} style={{ textAlign: 'left' }}>{name}</T>{note ? <T size={10} color={C.t2} style={{ textAlign: 'left' }}>{note}</T> : null}</View>
+    {right}
   </View>);
 const Round = ({ icon, onPress, filled }) => (
   <Pressable onPress={onPress} hitSlop={8} style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: filled ? C.accent : C.s1, alignItems: 'center', justifyContent: 'center' }}>
     <Feather name={icon} size={14} color={filled ? C.accentInk : C.t1} /></Pressable>);
 
-// 07.01-07.03 Add Flames to the Table.
+// 07.01-07.03 Add Flames to the Table. An invite asks the friend first: they join once they accept,
+// and their seat is held until they answer.
 export default function Invite() {
   const router = useRouter(), { id } = useLocalSearchParams();
   const [tab, setTab] = useState('Contacts'), [ev, setEv] = useState(null), [people, setPeople] = useState([]);
   const [sel, setSel] = useState([]), [q, setQ] = useState(''), [search, setSearch] = useState(false);
+  const load = () => api('/events/' + id).then(setEv).catch(() => router.back());
   useEffect(() => {
-    api('/events/' + id).then(setEv).catch(() => router.back());
+    load();
     api('/people').then(setPeople).catch(() => {});
   }, [id]);
   if (!ev) return <Screen><T>Loading…</T></Screen>;
-  const invited = ev.booking?.invited || [];
-  const isInvited = p => invited.some(x => x._id === p._id);
+  const invited = ev.booking?.invited || [], pending = ev.pending || [];
+  const isInvited = p => invited.some(x => x._id === p._id) || pending.some(x => x._id === p._id);
   const full = ev.seats - sel.length < 1;
   const toggle = p => setSel(s => (s.find(x => x._id === p._id) ? s.filter(x => x._id !== p._id) : full ? s : [...s, p]));
   const send = async () => {
-    try { await api(`/events/${id}/invite`, { method: 'POST', body: { uids: sel.map(p => p._id) } }); router.replace('/table?id=' + id); }
-    catch (e) { Alert.alert('Oops', e.message); }
+    try {
+      await api(`/events/${id}/invite`, { method: 'POST', body: { uids: sel.map(p => p._id) } });
+      Alert.alert('Invites sent', sel.length > 1 ? 'Your Flames join the table once they accept. Their seats are held until then.'
+        : `${sel[0].name.split(' ')[0]} joins the table once they accept. Their seat is held until then.`);
+      router.replace('/table?id=' + id);
+    } catch (e) { Alert.alert('Oops', e.message); }
   };
+  const takeBack = p => Alert.alert('Take back invite', `Cancel your invite to ${p.name}? Their held seat goes back to the table.`, [
+    { text: 'Keep', style: 'cancel' },
+    { text: 'Cancel invite', style: 'destructive', onPress: async () => {
+      try { await api(`/events/${id}/invite/${p._id}`, { method: 'DELETE' }); load(); } catch (e) { Alert.alert('Oops', e.message); }
+    } }]);
   const shown = people.filter(p => !isInvited(p) && p.name.toLowerCase().includes(q.toLowerCase()));
   return (
     <Screen><View style={{ gap: 16 }}>
@@ -44,8 +57,11 @@ export default function Invite() {
           <Feather name="search" size={14} color={C.accentInk} /></Pressable>
       </View>
       {tab === 'Contacts' ? (<>
-        {invited.length > 0 && <View><T size={12} style={{ textAlign: 'left' }}>Invited</T>
-          {invited.map(p => <Row key={p._id} name={p.name} uri={photoUrl(p)} right={<Round icon="check" filled />} />)}</View>}
+        {invited.length > 0 && <View><T size={12} style={{ textAlign: 'left' }}>Joined your table</T>
+          {invited.map(p => <Row key={p._id} name={p.name} uri={photoUrl(p)} verified={!!p.verifiedAt} right={<Round icon="check" filled />} />)}</View>}
+        {pending.length > 0 && <View><T size={12} style={{ textAlign: 'left' }}>Waiting for a reply</T>
+          {pending.map(p => <Row key={p._id} name={p.name} uri={photoUrl(p)} verified={!!p.verifiedAt} note="Seat held until they answer"
+            right={<Round icon="x" onPress={() => takeBack(p)} />} />)}</View>}
         <T size={12} style={{ textAlign: 'left' }}>Invite to 6Flames</T>
         <Btn label="Sync your contact" onPress={() => Alert.alert('Not available yet', 'Contact sync is coming soon. Use "Select a contact" to send an invite link.')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T size={11}>or</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} /></View>
@@ -55,7 +71,7 @@ export default function Invite() {
         <T size={12} style={{ textAlign: 'left' }}>Contacts on 6Flames</T>
         <View>{shown.map(p => {
           const on = !!sel.find(x => x._id === p._id);
-          return <Row key={p._id} name={p.name} uri={photoUrl(p)} right={<Round icon={on ? 'check' : 'plus'} filled={on} onPress={() => toggle(p)} />} />;
+          return <Row key={p._id} name={p.name} uri={photoUrl(p)} verified={!!p.verifiedAt} right={<Round icon={on ? 'check' : 'plus'} filled={on} onPress={() => toggle(p)} />} />;
         })}</View>
         {full && (
           <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.s, backgroundColor: C.s2, padding: 16, gap: 6, alignItems: 'center' }}>

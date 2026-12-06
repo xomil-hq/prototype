@@ -6,6 +6,7 @@ import { Screen, H, T, Field, Panel, IconBtn, Grid } from '../../src/ui';
 import { Enter } from '../../src/motion';
 import EventCard, { InviteCard } from '../../src/EventCard';
 import MeButton from '../../src/MeButton';
+import TableInvites from '../../src/TableInvites';
 import { api } from '../../src/api';
 import { useLayout } from '../../src/layout';
 import { C } from '../../src/theme';
@@ -38,6 +39,8 @@ export default function Home() {
         <MeButton me={me} size={desktop ? 40 : 32} />
       </View>
       {!desktop && search}
+      {/* Friends' invites to their tables come first: they're waiting for an answer. */}
+      <TableInvites hideEmpty />
       {invite && (
         <Panel title="Invites" action={<IconBtn name="share" size={32} label="Share invite" onPress={() => router.push('/share?id=' + invite._id)} />}>
           {desktop ? (

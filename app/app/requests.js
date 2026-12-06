@@ -22,7 +22,7 @@ export default function Requests() {
       <Panel>
         {shown.map(p => (
           <View key={p._id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.s1, borderRadius: R.s, padding: 10 }}>
-            <Avatar name={p.name} size={32} uri={photoUrl(p)} /><H size={14} style={{ flex: 1, textAlign: 'left' }}>{p.name}</H>
+            <Avatar name={p.name} size={32} uri={photoUrl(p)} verified={!!p.verifiedAt} /><H size={14} style={{ flex: 1, textAlign: 'left' }}>{p.name}</H>
             <IconBtn name="x" size={32} bg={C.bg} color={C.t1} label={'Decline ' + p.name} onPress={() => setHidden(h => [...h, p._id])} />
             <IconBtn name="check" size={32} bg={C.bg} color={C.t1} label={'Accept ' + p.name} onPress={() => accept(p)} />
           </View>))}

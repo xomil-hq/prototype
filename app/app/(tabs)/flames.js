@@ -10,10 +10,10 @@ import { api, photoUrl } from '../../src/api';
 import { C } from '../../src/theme';
 import { useLayout } from '../../src/layout';
 
-const Person = ({ name, uri, onPress, add, desktop }) => (
+const Person = ({ name, uri, onPress, add, desktop, verified }) => (
   <Pressable onPress={onPress} style={{ width: desktop ? '12.5%' : '25%', alignItems: 'center', gap: 4, paddingVertical: 6 }}>
     {add ? <View style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-      <Feather name="plus" size={16} color={C.t1} /></View> : <Avatar name={name} uri={uri} />}
+      <Feather name="plus" size={16} color={C.t1} /></View> : <Avatar name={name} uri={uri} verified={verified} />}
     <T size={10} color={C.t1} numberOfLines={1}>{add ? 'Add' : name}</T>
   </Pressable>);
 
@@ -55,7 +55,7 @@ export default function Flames() {
       : <IconBtn name="search" size={32} label="Search people" onPress={() => setSearch(true)} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><BackBtn bg={C.s2} onPress={() => { setView('menu'); setSearch(false); setQ(''); }} /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {flames.filter(f => match(f.user.name)).map(f => <Person desktop={desktop} key={f.user._id} name={f.user.name} uri={photoUrl(f.user)} onPress={() => router.push('/friend?uid=' + f.user._id)} />)}
+        {flames.filter(f => match(f.user.name)).map(f => <Person desktop={desktop} key={f.user._id} name={f.user.name} uri={photoUrl(f.user)} verified={!!f.user.verifiedAt} onPress={() => router.push('/friend?uid=' + f.user._id)} />)}
         <Person desktop={desktop} add onPress={() => setView('add')} />
       </View>
       {!flames.length && <T size={12} color={C.t2}>Add people you've met at a table to Your Flames.</T>}

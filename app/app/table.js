@@ -16,7 +16,8 @@ export default function Table() {
     api('/me').then(setMe).catch(() => {});
   }, [id]));
   if (!ev) return <Screen><T>Loading…</T></Screen>;
-  const invited = ev.booking?.invited || [];
+  // `invited`: Flames who accepted (seated). `pending`: invited, not answered yet (seat held for them).
+  const invited = ev.booking?.invited || [], pending = ev.pending || [];
   return (
     <Screen><View style={{ gap: 16 }}>
       <View style={{ alignItems: 'flex-end' }}><CloseBtn bg={C.bg} color={C.t1} onPress={() => router.replace('/event/' + id)} /></View>
@@ -27,10 +28,16 @@ export default function Table() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, backgroundColor: C.s2, borderRadius: R.s, padding: 12, justifyContent: 'space-around' }}>
           {[{ _id: 'me', name: me.name || 'You', you: true }, ...invited].map(p => (
             <View key={p._id} style={{ alignItems: 'center', gap: 4 }}>
-              <Avatar name={p.name} size={34} uri={photoUrl(p.you ? me : p)} bg={p.you ? C.accent : C.s3} color={p.you ? C.accentInk : C.t1} />
+              <Avatar name={p.name} size={34} uri={photoUrl(p.you ? me : p)} bg={p.you ? C.accent : C.s3} color={p.you ? C.accentInk : C.t1}
+                verified={!!(p.you ? me.verifiedAt : p.verifiedAt)} />
               <T size={10} color={C.t1}>{p.you ? 'You' : p.name}</T>
             </View>))}
-          {invited.length < 5 && ev.seats > 0 && (
+          {pending.map(p => (
+            <View key={p._id} style={{ alignItems: 'center', gap: 4, opacity: 0.55 }} accessibilityLabel={`${p.name}, invited, waiting for a reply`}>
+              <Avatar name={p.name} size={34} uri={photoUrl(p)} bg={C.s3} />
+              <T size={10} color={C.t1}>{p.name.split(' ')[0]}</T><T size={9} color={C.t2}>Invited</T>
+            </View>))}
+          {invited.length + pending.length < 5 && ev.seats > 0 && (
             <Pressable onPress={() => router.push('/invite?id=' + id)} style={{ alignItems: 'center', gap: 4 }}>
               <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
                 <Feather name="plus" size={16} color={C.t1} /></View><T size={10} color={C.t1}>Add</T></Pressable>)}
@@ -40,11 +47,14 @@ export default function Table() {
         <View style={{ alignItems: 'center', gap: 8 }}>
           <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.s2, alignItems: 'center', justifyContent: 'center' }}><Feather name="eye" size={13} color={C.accent} /></View>
           <T med color={C.t1}>Visibility</T>
-          <T size={12}>Your matches will appear once they confirm their booking.</T>
+          <T size={12}>Flames you invite join once they accept. Their seat is held until they answer.</T>
         </View>
       </Box>
-      {invited.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{invited.map(p => <Chip key={p._id} label={p.name} active />)}</View>)}
+      {invited.length + pending.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {invited.map(p => <Chip key={p._id} label={p.name} active />)}
+          {pending.map(p => <Chip key={p._id} label={`${p.name} · waiting`} />)}
+        </View>)}
     </View></Screen>
   );
 }

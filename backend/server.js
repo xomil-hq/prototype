@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const express = require('express'), cors = require('cors'), jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const { sendCode, channelReady, whatsappReady } = require('./notify');
+const idv = require('./idverify');
 const { Schema, model } = mongoose;
 const DEV = process.env.NODE_ENV !== 'production';
 if (!DEV && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32))
@@ -32,6 +33,13 @@ const User = model('User', new Schema({
   // Profile photo version (a timestamp); set when a photo is uploaded, absent when there is none.
   // The image itself is in the Photo collection, served at /users/<id>/photo?v=<photoV>.
   photoV: Number,
+  // Identity verified through DigiLocker (see idverify.js). `verifiedAt` is public (the Verified badge).
+  // `idv` is private and is ALL that is kept from the document: method ('aadhaar' | 'pan' | 'dl'),
+  // provider, the provider's reference id, the last 4 characters of the ID number, and when consent was given.
+  // `idKey` is a keyed hash of the ID, so the same ID can't verify a second account.
+  verifiedAt: Date,
+  idv: { method: String, provider: String, ref: String, last4: String, consentAt: Date },
+  idKey: { type: String, unique: true, sparse: true },
   // "Flames" = friends you've met at a table, with what you share with them and your boundaries.
   flames: [{ user: { type: Schema.Types.ObjectId, ref: 'User' }, activities: [String], gifts: [String],
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
@@ -47,8 +55,28 @@ const PHOTO_MAX_BYTES = 600 * 1024;
 const Booking = model('Booking', new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User' }, event: { type: Schema.Types.ObjectId, ref: 'Event' },
   status: { type: String, default: 'confirmed' }, amount: Number, method: String, reasons: [String],
+  // Flames who accepted this person's invite: they're seated at the table and in its chat.
   invited: [{ type: Schema.Types.ObjectId, ref: 'User' }] },
   { timestamps: true }));
+// Table invites. Inviting a Flame asks them first: they accept or decline. A seat is held for them while
+// they decide; declining, or the inviter taking the invite back, returns it. Accepting seats them
+// (added to the inviter's booking.invited). Status: pending | accepted | declined | withdrawn.
+const inviteSchema = new Schema({
+  event: { type: Schema.Types.ObjectId, ref: 'Event' }, from: { type: Schema.Types.ObjectId, ref: 'User' },
+  to: { type: Schema.Types.ObjectId, ref: 'User' }, status: { type: String, default: 'pending' }, answeredAt: Date },
+  { timestamps: true });
+inviteSchema.index({ to: 1, status: 1 });
+inviteSchema.index({ event: 1, from: 1, status: 1 });
+const Invite = model('Invite', inviteSchema);
+// One DigiLocker check in progress. Holds no personal data: just which document, the provider's ids and
+// the outcome. Deleted after a day. Status: pending | checking | verified | failed.
+const IdCheck = model('IdCheck', new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', index: true }, vid: { type: String, unique: true },
+  doc: String, provider: String, ref: String, consentAt: Date, status: { type: String, default: 'pending' }, reason: String,
+  test: String, // test mode only: what the simulated DigiLocker page answered (allow | mismatch | deny)
+  createdAt: { type: Date, default: Date.now, index: { expires: 86400 } } }));
+const ID_CHECKS_PER_DAY = 5; // each real check costs money
+const ID_LINK_MS = 15 * 60e3; // DigiLocker links last ~10 minutes; give up on a check after 15
 
 // Table chat ("pod"): one group chat per event, for everyone with a seat (booked or invited).
 // `system` messages are written by the server (someone took or gave up a seat).
@@ -87,8 +115,8 @@ const normUserId = raw => {
   const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   return /^[A-Z0-9]{6}$/.test(s) ? s : '';
 };
-// Fields other people may see about a user.
-const PUBLIC = 'name userId photoV';
+// Fields other people may see about a user (verifiedAt = the Verified badge).
+const PUBLIC = 'name userId photoV verifiedAt';
 // Gives every account without a 6Flames ID one (accounts created before IDs existed).
 async function backfillUserIds() {
   for (const u of await User.find({ userId: { $exists: false } }, '_id')) {
@@ -253,7 +281,11 @@ app.post('/auth/google', wrap(async (req, res) => {
 // Accounts from before verification flags existed: the contact they signed in with counts as verified.
 const loginKey = u => u.loginWith || (u.phone ? 'phone' : 'email');
 const isVerified = (u, k) => !!u[k] && (!!u[k + 'Verified'] || loginKey(u) === k);
-const meView = u => u && { ...u.toObject(), loginWith: loginKey(u), phoneVerified: isVerified(u, 'phone'), emailVerified: isVerified(u, 'email') };
+const meView = u => {
+  if (!u) return u;
+  const { idKey, ...o } = u.toObject(); // the ID hash never leaves the server
+  return { ...o, loginWith: loginKey(u), phoneVerified: isVerified(u, 'phone'), emailVerified: isVerified(u, 'email') };
+};
 
 // Add a phone/email from Profile: send a code to it (a phone's goes on WhatsApp only), then confirm.
 // Once verified it's locked.
@@ -284,6 +316,9 @@ app.put('/me', auth, wrap(async (req, res) => {
   if (!me) throw fail(401, 'Unauthorized');
   const { gender, birthday, quiz, onboarded, saveInfo } = req.body;
   if (birthday !== undefined) { const err = dobError(birthday); if (err) throw new Error(err); }
+  // Once checked against an ID, the date of birth is fixed.
+  if (birthday !== undefined && me.verifiedAt && birthday !== me.birthday)
+    throw fail(403, 'Your date of birth was checked against your ID and can’t be changed. Contact support if it’s wrong.');
   if (gender !== undefined && !['Female', 'Male', 'Other'].includes(gender)) throw new Error('Choose Female, Male or Other');
   const set = { gender, birthday, quiz, onboarded, saveInfo };
   const unset = {};
@@ -312,6 +347,11 @@ app.put('/me', auth, wrap(async (req, res) => {
   res.json(meView(await User.findByIdAndUpdate(req.uid, update, { new: true })));
 }));
 app.delete('/me', auth, wrap(async (req, res) => {
+  // Open invites to or from this account give their held seats back.
+  for (const inv of await Invite.find({ status: 'pending', $or: [{ from: req.uid }, { to: req.uid }] }, 'event'))
+    await Event.updateOne({ _id: inv.event }, { $inc: { seats: 1 } });
+  await Invite.deleteMany({ $or: [{ from: req.uid }, { to: req.uid }] });
+  await IdCheck.deleteMany({ user: req.uid });
   await Booking.deleteMany({ user: req.uid });
   await Message.deleteMany({ user: req.uid });
   await Booking.updateMany({ invited: req.uid }, { $pull: { invited: req.uid } });
@@ -364,7 +404,7 @@ app.get('/events/:id', auth, wrap(async (req, res) => {
   const ev = await Event.findById(req.params.id);
   if (!ev) throw new Error('Event not found');
   const booking = await Booking.findOne({ user: req.uid, event: ev.id, status: 'confirmed' }).populate('invited', PUBLIC);
-  res.json({ ...ev.toObject(), booking });
+  res.json({ ...ev.toObject(), booking, pending: booking ? await pendingInvitees(ev.id, req.uid) : [] });
 }));
 app.post('/events/:id/book', auth, wrap(async (req, res) => {
   // Payment is MOCKED: wire a real gateway (Razorpay etc.) here before charging anyone.
@@ -373,27 +413,98 @@ app.post('/events/:id/book', auth, wrap(async (req, res) => {
   if (!ev) throw new Error('No seats left');
   const off = { drink10: 0.1, meal20: 0.2 }[req.body.giftCard] || 0;
   const b = await Booking.create({ user: req.uid, event: ev.id, amount: Math.round(ev.price * (1 - off)), method: req.body.method });
+  // Booking your own seat answers any open invites to this table, so their held seats go back.
+  const open = await Invite.find({ event: ev.id, to: req.uid, status: 'pending' }, '_id');
+  for (const inv of open) await closeInvite({ _id: inv._id }, 'declined');
   await systemMessage(ev.id, req.uid, 'took a seat');
-  res.json({ booking: b, event: ev });
+  res.json({ booking: b, event: open.length ? await Event.findById(ev.id) : ev });
 }));
 app.delete('/events/:id/book', auth, wrap(async (req, res) => {
   const b = await Booking.findOneAndUpdate({ user: req.uid, event: req.params.id, status: 'confirmed' }, { status: 'cancelled' }, { new: true });
   if (!b) throw new Error('No booking to cancel');
-  await Event.updateOne({ _id: req.params.id }, { $inc: { seats: 1 } });
+  // Your seat, the seats of Flames who joined through you (they leave with you), and seats held for
+  // invites still waiting for an answer all go back.
+  let held = 0;
+  for (const inv of await Invite.find({ event: req.params.id, from: req.uid, status: 'pending' }, '_id'))
+    if (await Invite.findOneAndUpdate({ _id: inv._id, status: 'pending' }, { status: 'withdrawn', answeredAt: new Date() })) held++;
+  await Event.updateOne({ _id: req.params.id }, { $inc: { seats: 1 + b.invited.length + held } });
   await systemMessage(req.params.id, req.uid, 'gave up their seat');
   res.json(b);
 }));
-// Invite Flames to share your table. Each invite takes one of the event's remaining seats.
+
+// ---- Table invites ----
+// People you've invited to this table who haven't answered yet.
+async function pendingInvitees(eventId, uid) {
+  return (await Invite.find({ event: eventId, from: uid, status: 'pending' }).populate('to', PUBLIC)).map(i => i.to).filter(Boolean);
+}
+// Closes one pending invite (pending -> status) and gives its held seat back. Returns the invite, or
+// null if it was no longer pending (so a seat is never returned twice).
+async function closeInvite(query, status) {
+  const inv = await Invite.findOneAndUpdate({ ...query, status: 'pending' }, { status, answeredAt: new Date() });
+  if (inv) await Event.updateOne({ _id: inv.event }, { $inc: { seats: 1 } });
+  return inv;
+}
+// Invite Flames to your table. Each invite holds one of the table's remaining seats until they answer.
 app.post('/events/:id/invite', auth, wrap(async (req, res) => {
   const b = await Booking.findOne({ user: req.uid, event: req.params.id, status: 'confirmed' });
   if (!b) throw new Error('Book your own seat before inviting Flames');
-  const add = (req.body.uids || []).filter(u => !b.invited.some(x => String(x) === u));
-  if (add.length) {
-    const ev = await Event.findOneAndUpdate({ _id: req.params.id, seats: { $gte: add.length } }, { $inc: { seats: -add.length } }, { new: true });
-    if (!ev) throw new Error('No seats left');
-    b.invited.push(...add); await b.save();
+  const when = await Event.findById(req.params.id, 'date');
+  if (!when) throw fail(404, 'Event not found');
+  if (+when.date < Date.now()) throw new Error('This table has already started');
+  const seated = new Set(await seatedIds(req.params.id));
+  const asked = new Set((await Invite.find({ event: req.params.id, from: req.uid, status: 'pending' }, 'to')).map(i => String(i.to)));
+  const uids = [...new Set((req.body.uids || []).map(String))]
+    .filter(u => mongoose.isValidObjectId(u) && u !== String(req.uid) && !seated.has(u) && !asked.has(u));
+  const people = await User.find({ _id: { $in: uids }, name: { $exists: true, $ne: '' } }, 'flames');
+  // Someone who has blocked you doesn't receive your invite: it's recorded as declined and holds no seat.
+  const blockedYou = u => (u.flames || []).some(f => String(f.user) === String(req.uid) && f.blocked);
+  const send = people.filter(u => !blockedYou(u)), quiet = people.filter(blockedYou);
+  if (send.length) {
+    const ev = await Event.findOneAndUpdate({ _id: req.params.id, seats: { $gte: send.length } }, { $inc: { seats: -send.length } }, { new: true });
+    if (!ev) throw new Error(send.length > 1 ? 'There aren’t enough seats left for everyone you picked' : 'No seats left');
+    await Invite.insertMany(send.map(u => ({ event: req.params.id, from: req.uid, to: u._id })));
   }
-  res.json(await b.populate('invited', PUBLIC));
+  if (quiet.length) await Invite.insertMany(quiet.map(u => ({ event: req.params.id, from: req.uid, to: u._id, status: 'declined', answeredAt: new Date() })));
+  res.json({ booking: await b.populate('invited', PUBLIC), pending: await pendingInvitees(req.params.id, req.uid) });
+}));
+// Take back an invite that hasn't been answered yet; its seat is freed.
+app.delete('/events/:id/invite/:uid', auth, wrap(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.uid)) throw fail(404, 'No open invite to take back');
+  const inv = await closeInvite({ event: req.params.id, from: req.uid, to: req.params.uid }, 'withdrawn');
+  if (!inv) throw fail(404, 'No open invite to take back');
+  res.json({ ok: true, pending: await pendingInvitees(req.params.id, req.uid) });
+}));
+// Invites waiting for your answer (tables that haven't started yet).
+app.get('/invites', auth, wrap(async (req, res) => {
+  const list = await Invite.find({ to: req.uid, status: 'pending' }).sort({ createdAt: -1 })
+    .populate('event', 'title area date image price').populate('from', PUBLIC);
+  res.json(list.filter(i => i.event && i.from && +i.event.date > Date.now())
+    .map(i => ({ _id: i._id, event: i.event, from: i.from, at: i.createdAt })));
+}));
+// Accept: you take the seat held for you and join the table's chat.
+app.post('/invites/:id/accept', auth, wrap(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw fail(404, 'This invite is no longer open');
+  const inv = await Invite.findOne({ _id: req.params.id, to: req.uid, status: 'pending' });
+  if (!inv) throw fail(404, 'This invite is no longer open');
+  const stop = async (status, msg) => { await closeInvite({ _id: inv._id }, status); throw fail(409, msg); };
+  const ev = await Event.findById(inv.event, 'date');
+  if (!ev || +ev.date < Date.now()) await stop('withdrawn', 'This table has already started');
+  if ((await seatedIds(inv.event)).includes(String(req.uid))) await stop('declined', 'You already have a seat at this table');
+  const b = await Booking.findOne({ user: inv.from, event: inv.event, status: 'confirmed' });
+  if (!b) await stop('withdrawn', 'Your friend gave up their seat, so this invite is no longer open');
+  // Claims the invite in one step, so accepting twice can't seat you twice.
+  if (!(await Invite.findOneAndUpdate({ _id: inv._id, status: 'pending' }, { status: 'accepted', answeredAt: new Date() })))
+    throw fail(409, 'This invite is no longer open');
+  await Booking.updateOne({ _id: b._id }, { $addToSet: { invited: inv.to } });
+  const host = await User.findById(inv.from, 'name');
+  await systemMessage(inv.event, req.uid, `joined the table (invited by ${firstName(host)})`);
+  res.json({ ok: true, event: inv.event });
+}));
+// Decline: the seat held for you goes back to the table. The inviter just sees that you said no.
+app.post('/invites/:id/decline', auth, wrap(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || !(await closeInvite({ _id: req.params.id, to: req.uid }, 'declined')))
+    throw fail(404, 'This invite is no longer open');
+  res.json({ ok: true });
 }));
 app.post('/events/:id/decline', auth, wrap(async (req, res) => {
   res.json(await Booking.create({ user: req.uid, event: req.params.id, status: 'declined', reasons: req.body.reasons || [] }));
@@ -460,14 +571,14 @@ app.get('/events/:id/pod', auth, wrap(async (req, res) => {
   if (after && !isNaN(after)) q.createdAt = { $gt: after };
   const open = chatOpen(ev);
   const msgs = open ? (await Message.find(q).sort({ createdAt: -1 }).limit(100)).reverse() : [];
-  const users = await User.find({ _id: { $in: [...new Set([...ids, ...msgs.map(m => String(m.user))])] } }, 'name photoV');
+  const users = await User.find({ _id: { $in: [...new Set([...ids, ...msgs.map(m => String(m.user))])] } }, 'name photoV verifiedAt');
   const names = Object.fromEntries(users.map(u => [u.id, firstName(u)]));
   res.json({
     // Seats: `seats` on an event counts the ones still open, so capacity = seated + open.
     event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date, price: ev.price, stops: ev.stops,
       seatsLeft: Math.max(0, ev.seats || 0), capacity: ids.length + Math.max(0, ev.seats || 0) },
     canPost: open && access === 'seated', seated: access === 'seated', chatOpen: open, opensAt: chatOpensAt(ev), me: req.uid,
-    members: users.filter(u => ids.includes(u.id)).map(u => ({ _id: u._id, name: names[u.id], photoV: u.photoV })),
+    members: users.filter(u => ids.includes(u.id)).map(u => ({ _id: u._id, name: names[u.id], photoV: u.photoV, verified: !!u.verifiedAt })),
     prompts: ev.prompts && ev.prompts.length ? ev.prompts : DEFAULT_PROMPTS,
     messages: msgs.map(m => msgOut(m, names)) });
 }));
@@ -484,6 +595,113 @@ app.post('/events/:id/pod', auth, wrap(async (req, res) => {
   const m = await Message.create({ event: req.params.id, user: req.uid, text });
   const me = await User.findById(req.uid, 'name');
   res.json(msgOut(m, { [req.uid]: firstName(me) }));
+}));
+
+// ---- Identity verification (DigiLocker through Cashfree; the checks are in idverify.js) ----
+// Without Cashfree keys, development runs in TEST MODE: the "DigiLocker" page is a simulation served by
+// this API, so the whole flow can be tried without real documents. Test mode never runs in production.
+const idTestMode = () => DEV && !idv.ready();
+const idAvailable = () => idv.ready() || idTestMode();
+const apiBase = req => process.env.PUBLIC_API_URL || `${String(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${req.headers.host}`;
+const ID_FAIL = {
+  expired: 'The DigiLocker link expired. Please start again.',
+  denied: 'You chose not to share your document. You can try again or use another ID.',
+  taken: 'This ID is already linked to another 6Flames account. Contact support if that’s a mistake.' };
+const verificationView = (me, check) => ({
+  verified: !!me.verifiedAt, verifiedAt: me.verifiedAt || null, method: me.idv?.method || null, last4: me.idv?.last4 || null,
+  available: idAvailable(), test: idTestMode(),
+  check: check && !me.verifiedAt ? { id: check.vid, doc: check.doc, status: check.status, reason: check.reason || null } : null });
+const endCheck = (check, status, reason) => IdCheck.findByIdAndUpdate(check._id, { status, ...(reason && { reason }) }, { new: true });
+// Test mode's stand-in for the shared document: the profile's own name and date of birth
+// ("mismatch" uses another name, to try the failure path).
+const testDocument = (check, me) => ({ name: check.test === 'mismatch' ? 'Someone Else' : me.name, dob: me.birthday, number: 'TEST' + me.id, last4: '0000' });
+
+// Moves a pending check forward: asks DigiLocker (or the test page) how it went and, once the person
+// has shared their document, runs the checks. Called on each poll from the app; safe to repeat.
+async function advanceCheck(check, me) {
+  const test = check.provider === 'test';
+  let st;
+  try { st = test ? (check.test === 'deny' ? 'CONSENT_DENIED' : check.test ? 'AUTHENTICATED' : 'PENDING') : await idv.status(check.vid); }
+  catch (e) { if (e.pending) return check; throw fail(502, e.message); }
+  if (st === 'EXPIRED') return endCheck(check, 'failed', ID_FAIL.expired);
+  if (st === 'CONSENT_DENIED') return endCheck(check, 'failed', ID_FAIL.denied);
+  if (st !== 'AUTHENTICATED') return Date.now() - check.createdAt > ID_LINK_MS ? endCheck(check, 'failed', ID_FAIL.expired) : check;
+  // Claims the check in one step, so two polls at once fetch the document only once.
+  const mine = await IdCheck.findOneAndUpdate({ _id: check._id, status: 'pending' }, { status: 'checking' }, { new: true });
+  if (!mine) return IdCheck.findById(check._id);
+  let doc;
+  try { doc = test ? testDocument(mine, me) : await idv.fetchDocument(mine.vid, mine.doc); }
+  catch (e) {
+    if (e.user) return endCheck(mine, 'failed', e.message);
+    await IdCheck.updateOne({ _id: mine._id }, { status: 'pending' }); // temporary problem: the next poll retries
+    if (e.pending) return IdCheck.findById(mine._id);
+    throw fail(502, e.message);
+  }
+  const problem = idv.problemWith(doc, me, mine.doc);
+  if (problem) return endCheck(mine, 'failed', problem);
+  const idKey = idv.fingerprint(doc, mine.doc, process.env.ID_HASH_SECRET || SECRET);
+  if (await User.exists({ idKey, _id: { $ne: me._id } })) return endCheck(mine, 'failed', ID_FAIL.taken);
+  try {
+    // Only these fields are kept; the document itself (name, date of birth, photo, XML) is dropped here.
+    await User.updateOne({ _id: me._id }, { $set: { verifiedAt: new Date(), idKey,
+      idv: { method: mine.doc, provider: mine.provider, ref: mine.ref, last4: doc.last4, consentAt: mine.consentAt } } });
+  } catch (e) {
+    if (e.code === 11000) return endCheck(mine, 'failed', ID_FAIL.taken);
+    await IdCheck.updateOne({ _id: mine._id }, { status: 'pending' });
+    throw e;
+  }
+  return endCheck(mine, 'verified');
+}
+
+// Your verification: { verified, verifiedAt, method, last4, available, test, check: { status, reason } }.
+// While a check is pending, each call moves it forward, so the app polls this after opening DigiLocker.
+app.get('/me/verification', auth, wrap(async (req, res) => {
+  let me = await User.findById(req.uid);
+  if (!me) throw fail(401, 'Unauthorized');
+  let check = await IdCheck.findOne({ user: me._id }).sort({ _id: -1 }); // newest (ids always increase)
+  if (check && check.status === 'pending' && !me.verifiedAt) {
+    check = await advanceCheck(check, me);
+    if (check.status === 'verified') me = await User.findById(me._id);
+  }
+  res.json(verificationView(me, check));
+}));
+// Start: { doc: 'aadhaar' | 'pan' | 'dl', consent: true } -> { url } to open DigiLocker.
+app.post('/me/verification', auth, wrap(async (req, res) => {
+  const me = await User.findById(req.uid);
+  if (!me) throw fail(401, 'Unauthorized');
+  if (me.verifiedAt) throw new Error('Your profile is already verified');
+  const doc = String(req.body.doc || 'aadhaar');
+  if (!idv.DOCS[doc]) throw new Error('Choose Aadhaar, PAN card or driving licence');
+  if (req.body.consent !== true) throw new Error('Please agree to share your document from DigiLocker to continue');
+  if (!me.name || !me.birthday) throw new Error('Add your name and date of birth to your profile first');
+  if (!idAvailable()) throw fail(503, 'ID verification isn’t available yet. Please try again later.');
+  if (await IdCheck.countDocuments({ user: me._id, createdAt: { $gt: new Date(Date.now() - 864e5) } }) >= ID_CHECKS_PER_DAY)
+    throw fail(429, 'You’ve started verification too many times today. Please try again tomorrow.');
+  await IdCheck.updateMany({ user: me._id, status: 'pending' }, { status: 'failed', reason: 'Replaced by a newer attempt' });
+  const vid = 'v' + crypto.randomBytes(12).toString('hex'), base = apiBase(req), provider = idTestMode() ? 'test' : 'cashfree';
+  let link;
+  try { link = provider === 'test' ? { url: `${base}/verification/test/${vid}`, ref: 'test' } : await idv.createLink(vid, doc, `${base}/verification/return`); }
+  catch (e) { throw fail(502, e.message); }
+  const check = await IdCheck.create({ user: me._id, vid, doc, provider, ref: link.ref, consentAt: new Date() });
+  res.json({ url: link.url, ...verificationView(me, check) });
+}));
+// Where DigiLocker sends the person back. The app (still open) finishes the check by itself.
+const page = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>body{font-family:system-ui,sans-serif;background:#521210;color:#fde7c8;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center}main{max-width:440px}button{font:inherit;border:0;border-radius:999px;padding:12px 20px;margin:6px;cursor:pointer;background:#fde7c8;color:#521210}</style></head><body><main>${body}</main></body></html>`;
+app.get('/verification/return', (req, res) => res.type('html').send(page('6Flames',
+  '<h1>All done with DigiLocker</h1><p>Go back to 6Flames: your verification finishes there by itself.</p><script>setTimeout(function(){window.close()},1500)</script>')));
+// Test mode: the simulated DigiLocker page.
+app.get('/verification/test/:vid', wrap(async (req, res) => {
+  const check = idTestMode() && /^v[0-9a-f]{24}$/.test(req.params.vid) && await IdCheck.findOne({ vid: req.params.vid, provider: 'test', status: 'pending' });
+  if (!check) return res.status(404).type('html').send(page('Not found', '<p>This test link has expired. Start again in 6Flames.</p>'));
+  const form = (answer, label) => `<form method="post" action="/verification/test/${check.vid}/${answer}"><button>${label}</button></form>`;
+  res.type('html').send(page('DigiLocker (test mode)', `<h1>DigiLocker test mode</h1><p>This page stands in for DigiLocker while 6Flames has no verification keys. Nothing real is shared.</p>
+    ${form('allow', 'Share (details match my profile)')}${form('mismatch', 'Share (a different name)')}${form('deny', 'Don’t share')}`));
+}));
+app.post('/verification/test/:vid/:answer', wrap(async (req, res) => {
+  if (!idTestMode() || !['allow', 'mismatch', 'deny'].includes(req.params.answer)) return res.status(404).end();
+  await IdCheck.updateOne({ vid: req.params.vid, provider: 'test', status: 'pending' }, { test: req.params.answer });
+  res.redirect(303, '/verification/return');
 }));
 
 // People you've met on 6Flames (demo: every other user).

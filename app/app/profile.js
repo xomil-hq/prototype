@@ -3,7 +3,7 @@ import { View, Pressable } from 'react-native';
 import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
-import { Screen, H, T, Btn, Panel, Field, TitleBar, LockedField, FieldError, Avatar } from '../src/ui';
+import { Screen, H, T, Btn, Panel, Field, TitleBar, LockedField, FieldError, Avatar, VerifiedTag } from '../src/ui';
 import ContactField from '../src/ContactField';
 import UserIdCard from '../src/UserIdCard';
 import { api, photoUrl } from '../src/api';
@@ -30,10 +30,11 @@ export default function Profile() {
     setPhotoBusy(true);
     try { setMe(await removePhoto()); } catch (e) { Alert.alert('Oops', e.message); } finally { setPhotoBusy(false); }
   } }]);
-  const nameLocked = !!me?.name;
+  const nameLocked = !!me?.name, verified = !!me?.verifiedAt;
   const dobErr = dobError(birthday);
   const ok = name.trim() && !dobErr;
   const go = async () => {
+    if (verified) return router.push('/verification');
     setBusy(true);
     try { await api('/me', { method: 'PUT', body: { birthday, ...(!nameLocked && { name }) } }); router.push('/verification'); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
@@ -46,7 +47,7 @@ export default function Profile() {
           {/* Tap the picture to add or change your profile photo. */}
           <Pressable onPress={changePhoto} disabled={photoBusy} accessibilityLabel={me?.photoV ? 'Change profile photo' : 'Add profile photo'}
             style={{ width: 80, height: 80, opacity: photoBusy ? 0.5 : 1 }}>
-            <Avatar uri={photoUrl(me)} name={name || 'S'} size={80} bg={C.s2} color={C.t1} />
+            <Avatar uri={photoUrl(me)} name={name || 'S'} size={80} bg={C.s2} color={C.t1} verified={verified} />
             <View style={{ position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: C.s1, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
               <Feather name="camera" size={13} color={C.t1} /></View>
           </Pressable>
@@ -55,8 +56,10 @@ export default function Profile() {
             {me?.photoV ? <Pressable onPress={deletePhoto} disabled={photoBusy}><T size={12} color={C.t2} style={{ textDecorationLine: 'underline' }}>Remove</T></Pressable> : null}
           </View>
           <H size={18} color={C.t1}>{name.split(' ')[0] || 'You'}</H>
-          <T size={12} color={C.t1}>Verify your profile</T>
-          <T size={12} color={C.t2}>Complete your details to keep your account secure and trusted.</T>
+          {verified ? <VerifiedTag /> : <>
+            <T size={12} color={C.t1}>Verify your profile</T>
+            <T size={12} color={C.t2}>Complete your details, then verify with DigiLocker to get the Verified badge.</T>
+          </>}
         </View>
         <UserIdCard userId={me?.userId} />
         <Label>Your name*</Label>
@@ -69,10 +72,12 @@ export default function Profile() {
           <ContactField key={'e' + me.email + me.emailVerified} kind="email" value={me.email} verified={me.emailVerified} onVerified={load} style={dark()} />
         </>}
         <Label>Date of Birth*</Label>
-        <Field value={birthday} onChangeText={v => setBirthday(formatDob(v))} keyboardType="number-pad" maxLength={10} placeholder="YYYY-MM-DD" style={dark()} />
-        <FieldError msg={birthday ? dobErr : ''} color={C.t2} />
+        {verified ? <LockedField value={birthday} hint="Checked against your ID, so it can't be changed. Contact support if it's wrong." style={dark()} /> : <>
+          <Field value={birthday} onChangeText={v => setBirthday(formatDob(v))} keyboardType="number-pad" maxLength={10} placeholder="YYYY-MM-DD" style={dark()} />
+          <FieldError msg={birthday ? dobErr : ''} color={C.t2} />
+        </>}
       </Panel>
-      <Btn label="Start Verification" icon="arrow-right" secondary disabled={!ok || busy} onPress={go} />
+      <Btn label={verified ? 'View verification' : 'Start Verification'} icon="arrow-right" secondary disabled={!verified && (!ok || busy)} onPress={go} />
     </View></Screen>
   );
 }

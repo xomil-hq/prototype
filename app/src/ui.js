@@ -108,12 +108,28 @@ export function TitleBar({ title, onClose, onBack, color = C.t1, size = 32 }) {
 }
 
 // Round avatar: the person's photo when `uri` is given, otherwise their initials.
-export function Avatar({ name = '?', size = 36, bg = C.s3, color = C.t1, uri }) {
+// `verified`: adds the green Verified tick (ID checked through DigiLocker) at the bottom right.
+export function Avatar({ name = '?', size = 36, bg = C.s3, color = C.t1, uri, verified }) {
   const [failed, setFailed] = React.useState(false);
-  if (uri && !failed) return <Image source={{ uri }} onError={() => setFailed(true)} accessibilityLabel={name}
-    style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }} />;
-  return <View style={round(size, bg)}><T med size={size * 0.38} color={color}>{name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}</T></View>;
+  const pic = uri && !failed
+    ? <Image source={{ uri }} onError={() => setFailed(true)} accessibilityLabel={name}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg }} />
+    : <View style={round(size, bg)}><T med size={size * 0.38} color={color}>{name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}</T></View>;
+  if (!verified) return pic;
+  const b = Math.max(12, Math.round(size * 0.36));
+  return (
+    <View style={{ width: size, height: size }} accessibilityLabel={`${name}, verified`}>
+      {pic}
+      <View style={{ position: 'absolute', right: -2, bottom: -2, width: b, height: b, borderRadius: b / 2, backgroundColor: C.ok, borderWidth: 1.5, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name="check" size={Math.round(b * 0.62)} color={C.accentInk} /></View>
+    </View>);
 }
+// "Verified" label shown next to a name.
+export const VerifiedTag = ({ size = 12 }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'center', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: C.s1 }}
+    accessibilityLabel="Verified with a government ID">
+    <Feather name="check-circle" size={size} color={C.ok} /><T size={size} color={C.ok} med>Verified</T>
+  </View>);
 
 // Row of six flames; `lit` of them glow tangerine. Shown top-left on the tab screens.
 export function FlamesBar({ lit = 1 }) {

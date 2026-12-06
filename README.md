@@ -57,6 +57,26 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 - The app checks for new messages every 4 seconds while a chat is open (no websockets needed on Vercel).
 - Set an event's `prompts` (a list of short questions) to show conversation starters; events without them show three default questions.
 
+### ID verification (DigiLocker)
+Profile -> Start Verification -> choose Aadhaar (or PAN card / driving licence, since Aadhaar can't be compulsory) ->
+agree to share -> DigiLocker opens -> the person logs in with their Aadhaar number and the OTP sent to their phone and
+approves sharing -> back in 6Flames the check finishes by itself. The API checks that the name roughly matches the
+profile, the date of birth matches and is 18+, and that the ID isn't already linked to another account. It keeps only
+`verifiedAt`, the method, the provider reference, the last 4 characters and a one-way hash of the ID; the document,
+photo and XML are never stored or logged. Others see a Verified badge (profile, Flames, invites, table chat).
+- **Try it now**: in development without Cashfree keys, a simulated DigiLocker page lets you share, share with a
+  different name (to see a failure) or refuse.
+- **Sandbox**: sign up at Cashfree, activate Secure ID + DigiLocker, and set `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`,
+  `CASHFREE_ENV=sandbox`, and `CASHFREE_PUBLIC_KEY` (needed on Vercel, which has no fixed IP). See `backend/.env.example`.
+- **Live**: production keys and `CASHFREE_ENV=production` (paid per check). Each person can start 5 checks a day.
+  The privacy notice (Privacy Policy -> Identity Verification) explains why and what is kept, per the DPDP Act, 2023.
+
+### Table invites
+Inviting a Flame to your table now asks them first. They see the invite on Home (and in Notifications -> Table Invites)
+and accept or decline. Their seat is held while they decide; declining, you taking the invite back, or you giving up
+your own seat returns it. Accepting seats them and opens the table chat. Someone who has blocked you never receives
+your invite.
+
 ### Notes
 - Payments are still a demo (no money is taken). Wire a real gateway in `POST /events/:id/book` before charging anyone.
 - Demo people and extra demo events are only seeded when `NODE_ENV` is not `production`.
