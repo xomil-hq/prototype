@@ -5,6 +5,7 @@ const express = require('express'), cors = require('cors'), jwt = require('jsonw
 const mongoose = require('mongoose');
 const { sendCode, channelReady, whatsappReady } = require('./notify');
 const idv = require('./idverify');
+const geo = require('./geo');
 const { Schema, model } = mongoose;
 const DEV = process.env.NODE_ENV !== 'production';
 if (!DEV && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32))
@@ -45,7 +46,12 @@ const User = model('User', new Schema({
     muted: { type: Boolean, default: false }, blocked: { type: Boolean, default: false } }] }, { timestamps: true }));
 const Event = model('Event', new Schema({
   title: String, area: String, date: Date, seats: Number, price: { type: Number, default: 300 },
-  image: String, stops: [{ time: String, title: String, place: String }],
+  // Each stop can carry its exact `address` and `lat`/`lng`. When they're missing, the API looks the place
+  // up once (geo.js) and saves the result; `approx` means only the neighbourhood was found.
+  image: String, stops: [{ time: String, title: String, place: String,
+    address: String, lat: Number, lng: Number, approx: Boolean, geoTriedAt: Date }],
+  // Map position of the neighbourhood (`area`), looked up once.
+  areaLat: Number, areaLng: Number, areaGeoTriedAt: Date,
   // Conversation starters shown at the top of the table chat (one short question each).
   prompts: [String] }));
 // Profile photos: one small JPEG/PNG/WebP per user (the app resizes to ~400px before upload, ~30-80 KB).
@@ -398,13 +404,19 @@ app.get('/events', auth, wrap(async (req, res) => {
   if (req.query.q) and.push({ title: new RegExp(escapeRe(req.query.q), 'i') });
   if (req.query.areas) and.push({ $or: req.query.areas.split(',').map(a => ({ area: new RegExp('^' + escapeRe(a.trim()), 'i') })) });
   if (req.query.dates) and.push({ $or: req.query.dates.split(',').map(d => ({ date: dayRange(d) })) });
-  res.json(await Event.find({ $and: and }).sort('date'));
+  res.json((await Event.find({ $and: and }).sort('date')).map(publicEvent));
 }));
+// An event without its map data: exact addresses and pins only come from /events/:id/places, to seated people.
+function publicEvent(ev) {
+  const { areaLat, areaLng, areaGeoTriedAt, ...o } = ev.toObject();
+  o.stops = (o.stops || []).map(({ address, lat, lng, approx, geoTriedAt, ...s }) => s);
+  return o;
+}
 app.get('/events/:id', auth, wrap(async (req, res) => {
   const ev = await Event.findById(req.params.id);
   if (!ev) throw new Error('Event not found');
   const booking = await Booking.findOne({ user: req.uid, event: ev.id, status: 'confirmed' }).populate('invited', PUBLIC);
-  res.json({ ...ev.toObject(), booking, pending: booking ? await pendingInvitees(ev.id, req.uid) : [] });
+  res.json({ ...publicEvent(ev), booking, pending: booking ? await pendingInvitees(ev.id, req.uid) : [] });
 }));
 app.post('/events/:id/book', auth, wrap(async (req, res) => {
   // Payment is MOCKED: wire a real gateway (Razorpay etc.) here before charging anyone.
@@ -525,6 +537,51 @@ app.post('/events/:id/decline', auth, wrap(async (req, res) => {
 }));
 app.get('/bookings', auth, wrap(async (req, res) => res.json(await Booking.find({ user: req.uid, status: 'confirmed' }).populate('event'))));
 
+// ---- Places on a map ----
+// Where a table's stops are. The exact place (name, address, map pin) is only for people seated at the
+// table; everyone else, and stops announced at check-in, get the neighbourhood only.
+const GEO_RETRY_MS = 7 * 864e5; // a place that couldn't be found is looked up again after a week
+const LOOKUPS_PER_REQUEST = 3; // keeps a first visit quick (the free geocoder allows 1 lookup a second)
+// Looks up missing coordinates (the area, and the stops when `withStops`) and saves them on the event.
+async function locate(ev, withStops) {
+  let lookups = 0, changed = false;
+  const stale = t => !t || Date.now() - t > GEO_RETRY_MS;
+  // undefined = not tried (lookup limit reached, or the geocoder was down): try again on a later visit.
+  const lookup = async q => { if (lookups++ >= LOOKUPS_PER_REQUEST) return undefined; try { return await geo.geocode(q); } catch { lookups = Infinity; return undefined; } };
+  if (ev.areaLat == null && ev.area && stale(ev.areaGeoTriedAt)) {
+    const hit = await lookup(ev.area);
+    if (hit !== undefined) { changed = true; ev.areaGeoTriedAt = new Date(); if (hit) { ev.areaLat = hit.lat; ev.areaLng = hit.lng; } }
+  }
+  for (const s of withStops ? ev.stops : []) {
+    if (geo.revealedLater(s.place) || (s.lat != null && !s.approx) || !stale(s.geoTriedAt)) continue;
+    const hit = await lookup(s.address || `${s.place}, ${ev.area}`);
+    if (hit === undefined) break;
+    changed = true; s.geoTriedAt = new Date();
+    if (hit) Object.assign(s, { lat: hit.lat, lng: hit.lng, approx: false });
+    else if (s.lat == null && ev.areaLat != null) Object.assign(s, { lat: ev.areaLat, lng: ev.areaLng, approx: true }); // neighbourhood only
+  }
+  if (!changed) return;
+  const set = { stops: ev.stops };
+  for (const k of ['areaLat', 'areaLng', 'areaGeoTriedAt']) if (ev[k] != null) set[k] = ev[k];
+  await Event.updateOne({ _id: ev._id }, { $set: set });
+}
+// { seated, title, date, area: { name, lat, lng }, stops: [{ index, time, title, hidden, later,
+//   place?, address?, lat?, lng?, approx?, query? }] }. `query` is the text to search in a maps app.
+app.get('/events/:id/places', auth, wrap(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw fail(404, 'Event not found');
+  const ev = await Event.findById(req.params.id);
+  if (!ev) throw fail(404, 'Event not found');
+  const seated = (await seatedIds(ev.id)).includes(String(req.uid)); // booked, or joined through an invite
+  await locate(ev, seated).catch(e => console.error('Locating places failed:', e.message));
+  res.json({ seated, title: ev.title, date: ev.date, area: { name: ev.area, lat: ev.areaLat ?? null, lng: ev.areaLng ?? null },
+    stops: ev.stops.map((s, i) => {
+      const later = geo.revealedLater(s.place), open = seated && !later;
+      return { index: i, time: s.time, title: s.title, later, hidden: !open,
+        ...(open && { place: s.place, address: s.address || null, lat: s.lat ?? null, lng: s.lng ?? null, approx: !!s.approx,
+          query: s.address || [s.place, ev.area].filter(Boolean).join(', ') }) };
+    }) });
+}));
+
 // ---- Table chats ("pods") ----
 // Other people only ever see a first name in the chat.
 const firstName = u => String((u && u.name) || 'Someone').trim().split(/\s+/)[0];
@@ -589,7 +646,7 @@ app.get('/events/:id/pod', auth, wrap(async (req, res) => {
   const names = Object.fromEntries(users.map(u => [u.id, firstName(u)]));
   res.json({
     // Seats: `seats` on an event counts the ones still open, so capacity = seated + open.
-    event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date, price: ev.price, stops: ev.stops,
+    event: { _id: ev._id, title: ev.title, area: ev.area, date: ev.date, price: ev.price, stops: publicEvent(ev).stops,
       seatsLeft: Math.max(0, ev.seats || 0), capacity: ids.length + Math.max(0, ev.seats || 0) },
     canPost: open && access === 'seated', seated: access === 'seated', chatOpen: open, opensAt: chatOpensAt(ev), me: req.uid,
     members: users.filter(u => ids.includes(u.id)).map(u => ({ _id: u._id, name: names[u.id], photoV: u.photoV, verified: !!u.verifiedAt })),

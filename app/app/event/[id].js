@@ -64,7 +64,7 @@ export default function EventDetail() {
                 <Feather name="lock" size={11} color={C.t1} /></Pressable>
               {multi && i < ev.stops.length - 1 && <View style={{ width: 2, flex: 1, backgroundColor: C.s2 }} />}
             </View>
-            <StopCard stop={s} booked={booked} invited={invited} onPin={() => router.push('/location?id=' + id)} />
+            <StopCard stop={s} booked={booked} invited={invited} onPin={() => router.push(`/location?id=${id}&stop=${i}`)} />
           </View>))}
       </Panel>);
   const actions = (<>
