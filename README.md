@@ -39,6 +39,12 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
   It is baked in at build time, so redeploy after changing it.
 - Deploy, then set `CORS_ORIGIN` on the API project to this URL and redeploy the API.
 
+### Continue with Google
+1. Google Cloud Console > APIs & Services > Credentials: create an OAuth client of type **Web application**. Add your web URL and `http://localhost:8081` to Authorized JavaScript origins and redirect URIs. For the phone apps, add iOS and Android clients too.
+2. App: set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (and `_IOS_` / `_ANDROID_` if used). The button appears only on platforms whose id is set.
+3. API: set `GOOGLE_CLIENT_IDS` to the same ids, comma-separated. The API checks each sign-in token with Google and refuses tokens issued to any other client.
+4. A Google sign-in finds the account with that Google id or that email, or creates a new one (email marked verified).
+
 ### Pods (table chats)
 - Every event has a group chat for everyone with a seat (their own booking or an invite). Open it from the **Pods** tab or **Open table chat** on a booked event.
 - People see first names only. Someone who cancels their booking can still read the chat but can't post. Messages are up to 500 characters, at most one every 2 seconds.

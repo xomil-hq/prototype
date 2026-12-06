@@ -4,7 +4,8 @@ import { Alert } from '../src/alert';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Screen, Logo, T, Btn, Field, FieldError } from '../src/ui';
-import { api } from '../src/api';
+import { api, setToken } from '../src/api';
+import GoogleSignIn, { googleConfigured, OrLine } from '../src/GoogleSignIn';
 import { emailError, phoneError, toPhone } from '../src/validate';
 import { C } from '../src/theme';
 
@@ -20,6 +21,15 @@ export default function Login() {
     setBusy(true);
     try { const r = await api('/auth/otp', { method: 'POST', body: { id } }); router.push({ pathname: '/otp', params: { id, dev: r.devOtp || '', via: r.sentVia || '' } }); }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }
+  };
+  // Google: the backend checks the token with Google and signs in (or creates) the account.
+  const google = async idToken => {
+    setBusy(true);
+    try {
+      const r = await api('/auth/google', { method: 'POST', body: { idToken } });
+      await setToken(r.token);
+      router.replace(r.user.onboarded ? '/(tabs)' : '/profile-setup');
+    } catch (e) { Alert.alert('Could not sign in with Google', e.message); } finally { setBusy(false); }
   };
   const Tab = ({ m, icon }) => (
     <Pressable onPress={() => { setMode(m); setVal(''); setTouched(false); }} hitSlop={7} accessibilityRole="tab" accessibilityLabel={'Log in with ' + m} accessibilityState={{ selected: mode === m }} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
@@ -44,6 +54,7 @@ export default function Login() {
         <FieldError msg={touched && val ? error : ''} />
       </View>
       <Btn icon="arrow-right" onPress={go} disabled={busy || !!error} />
+      {googleConfigured && <><OrLine /><GoogleSignIn onToken={google} onError={m => Alert.alert('Could not sign in with Google', m)} disabled={busy} /></>}
     </View></Screen>
   );
 }

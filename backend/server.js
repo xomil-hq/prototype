@@ -22,6 +22,8 @@ const User = model('User', new Schema({
   pendingUntil: { type: Date, index: { expires: 0 } },
   // Which contact the account first signed in with ('phone' | 'email').
   loginWith: String,
+  // Google account id ("sub") once the person has used "Continue with Google".
+  googleId: { type: String, unique: true, sparse: true },
   // A phone/email is verified once the user has entered a code sent to it (at login, or when adding
   // it from Profile). Verified contacts are locked: they're how the person logs in.
   phoneVerified: Boolean, emailVerified: Boolean,
@@ -206,6 +208,37 @@ app.post('/auth/verify', wrap(async (req, res) => {
   }
   res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user: meView(user) });
 }));
+// "Continue with Google": the app sends the ID token Google gave it; we check it with Google, then sign in
+// the account with that Google id or that (verified) email, or create one. GOOGLE_CLIENT_IDS lists the
+// OAuth client ids the token may be for (web, iOS, Android), comma-separated.
+const googleClientIds = () => (process.env.GOOGLE_CLIENT_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+async function verifyGoogleToken(idToken) {
+  if (!googleClientIds().length) throw fail(503, 'Google sign-in isn’t set up yet. Log in with your email for now.');
+  if (!idToken || typeof idToken !== 'string') throw fail(400, 'Missing Google sign-in token');
+  let info;
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken));
+    info = r.ok ? await r.json() : null;
+  } catch { throw fail(502, 'Couldn’t reach Google. Try again.'); }
+  // tokeninfo has already checked the signature and expiry; we check who it was issued to and by.
+  if (!info || !googleClientIds().includes(info.aud) || !['accounts.google.com', 'https://accounts.google.com'].includes(info.iss))
+    throw fail(401, 'Google sign-in failed. Try again.');
+  if (info.email_verified !== 'true' && info.email_verified !== true) throw fail(401, 'Your Google email isn’t verified yet');
+  return { sub: String(info.sub), email: String(info.email || '').trim().toLowerCase() };
+}
+app.post('/auth/google', wrap(async (req, res) => {
+  const { sub, email } = await verifyGoogleToken(req.body.idToken);
+  let user = await User.findOne({ googleId: sub }) || (email && await User.findOne({ email }));
+  if (!user) user = await User.create({ email, emailVerified: true, loginWith: 'email', googleId: sub, userId: await newUserId(), pendingUntil: new Date(Date.now() + PENDING_MS) });
+  else {
+    user.googleId ||= sub;
+    if (email && user.email === email) user.emailVerified = true; // Google has confirmed it
+    user.loginWith ||= 'email';
+    await user.save();
+  }
+  res.json({ token: jwt.sign({ uid: user.id }, SECRET, { expiresIn: '30d' }), user: meView(user) });
+}));
+
 // Accounts from before verification flags existed: the contact they signed in with counts as verified.
 const loginKey = u => u.loginWith || (u.phone ? 'phone' : 'email');
 const isVerified = (u, k) => !!u[k] && (!!u[k + 'Verified'] || loginKey(u) === k);
