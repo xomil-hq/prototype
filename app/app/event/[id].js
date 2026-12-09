@@ -32,16 +32,16 @@ function StopCard({ stop, booked, invited, onPin }) {
   );
 }
 
-// 04.01-04.05 Event detail with itinerary; booked state shows Cancel Booking.
+// 04.01-04.05 Event detail with itinerary; booked state shows Cancel Booking, an invited guest sees Leave table.
 export default function EventDetail() {
   const router = useRouter(), { id } = useLocalSearchParams();
   const [ev, setEv] = useState(null), [tip, setTip] = useState(false), { desktop } = useLayout();
   const load = useCallback(() => { api('/events/' + id).then(setEv).catch(() => router.back()); }, [id]);
   useFocusEffect(load);
   if (!ev) return <Screen bg={C.bg}><T color={C.t1}>Loading…</T></Screen>;
-  const booked = !!ev.booking, invited = ev.booking?.invited?.length || 0, multi = ev.stops.length > 1;
+  const booked = !!ev.booking, guest = !booked && !!ev.guest, seated = booked || guest, invited = ev.booking?.invited?.length || 0, multi = ev.stops.length > 1;
   const started = !!ev.date && new Date(ev.date) <= new Date(); // no more bookings
-  const cancel = () => confirm('Cancel your booking for this table?', async () => {
+  const cancel = () => confirm(guest ? 'Leave this table? Your seat goes back to the table.' : 'Cancel your booking for this table?', async () => {
     try { await api(`/events/${id}/book`, { method: 'DELETE' }); load(); } catch (e) { Alert.alert('Oops', e.message); }
   });
   const invite = () => booked ? router.push('/invite?id=' + id) : Alert.alert('Reserve first', 'Book your seat before inviting your Flames.');
@@ -65,17 +65,17 @@ export default function EventDetail() {
                 <Feather name="lock" size={11} color={C.t1} /></Pressable>
               {multi && i < ev.stops.length - 1 && <View style={{ width: 2, flex: 1, backgroundColor: C.s2 }} />}
             </View>
-            <StopCard stop={s} booked={booked} invited={invited} onPin={() => router.push(`/location?id=${id}&stop=${i}`)} />
+            <StopCard stop={s} booked={seated} invited={invited} onPin={() => router.push(`/location?id=${id}&stop=${i}`)} />
           </View>))}
       </Panel>);
   const actions = (<>
-      {started && !booked ? <T color={C.t1}>This table has already started.</T> : ev.seats < 1 && !booked && <T color={C.t1}>No seats left.</T>}
-      {booked ? (
+      {started && !seated ? <T color={C.t1}>This table has already started.</T> : ev.seats < 1 && !seated && <T color={C.t1}>No seats left.</T>}
+      {seated ? (
         <View style={{ gap: 12 }}>
         <Btn label="Open table chat" icon="message-circle" style={{ alignSelf: 'stretch' }} onPress={() => router.push('/pod/' + id)} />
         <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center' }}>
-          <Btn label="Cancel Booking" secondary onPress={cancel} />
-          <Btn label="Invite" icon="user-plus" secondary onPress={invite} />
+          <Btn label={guest ? 'Leave table' : 'Cancel Booking'} secondary onPress={cancel} />
+          {booked && <Btn label="Invite" icon="user-plus" secondary onPress={invite} />}
         </View>
         </View>
       ) : started ? null : multi ? (
