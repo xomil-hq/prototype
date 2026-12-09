@@ -108,6 +108,19 @@ const Otp = model('Otp', new Schema({
   sentAt: Date, expiresAt: { type: Date, index: { expires: 0 } } }));
 const hashCode = (id, code) => crypto.createHmac('sha256', SECRET).update(id + ':' + code).digest('hex');
 const OTP_TTL = 10 * 60e3, RESEND_AFTER = 30e3, MAX_ATTEMPTS = 3;
+// When the last codes were sent to an email/phone (_id), newest first. Deleted after a day without requests.
+const DAY = 864e5, CODES_PER_DAY = 10;
+const OtpDay = model('OtpDay', new Schema({ _id: String, sent: [Date], expiresAt: { type: Date, index: { expires: 0 } } }));
+// Counts one code to `to`; returns a function that takes it back. Refuses when CODES_PER_DAY went out in the last 24 hours.
+async function countCode(to) {
+  const now = new Date(), oldest = 'sent.' + (CODES_PER_DAY - 1);
+  await OtpDay.updateOne({ _id: to }, { expiresAt: new Date(+now + DAY) }, { upsert: true }).catch(e => { if (e.code !== 11000) throw e; });
+  // Checked and counted in one step, so requests sent together can't go over.
+  const ok = await OtpDay.findOneAndUpdate({ _id: to, $or: [{ [oldest]: { $exists: false } }, { [oldest]: { $lte: new Date(now - DAY) } }] },
+    { $push: { sent: { $each: [now], $position: 0, $slice: CODES_PER_DAY } } });
+  if (!ok) throw fail(429, "You've asked for too many codes today. Try again tomorrow.");
+  return () => OtpDay.updateOne({ _id: to }, { $pull: { sent: now } });
+}
 
 // 6Flames IDs: 6 characters from an alphabet without look-alikes (no 0/O, 1/I/L), e.g. "K7M2Q9".
 const ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -210,16 +223,19 @@ async function issueCode(key, to) {
   if (!real && !DEV) throw fail(503, isEmail ? 'Email codes are not available right now. Try your phone number.'
     : 'WhatsApp codes are not available right now. Log in with your email for now.');
   const code = real ? String(crypto.randomInt(100000, 1000000)) : '123456';
+  const tooSoon = () => fail(429, 'Please wait a few seconds before asking for a new code');
+  if (await Otp.exists({ id: key, sentAt: { $gt: new Date(Date.now() - RESEND_AFTER) } })) throw tooSoon();
+  const uncount = await countCode(to);
   // One step, so requests sent together can't each get a code: when a recent one exists the filter misses,
   // the upsert tries to insert a second document for this id, and the unique index refuses it (11000).
   try {
     await Otp.findOneAndUpdate({ id: key, sentAt: { $lte: new Date(Date.now() - RESEND_AFTER) } },
       { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
-  } catch (e) { throw e.code === 11000 ? fail(429, 'Please wait a few seconds before asking for a new code') : e; }
+  } catch (e) { await uncount(); throw e.code === 11000 ? tooSoon() : e; }
   let sentVia = isEmail ? 'email' : 'whatsapp';
   if (real) {
     try { sentVia = await sendCode(to, code); }
-    catch (e) { await Otp.deleteOne({ id: key }); throw fail(502, e.message); }
+    catch (e) { await Otp.deleteOne({ id: key }); await uncount(); throw fail(502, e.message); }
   }
   return { ok: true, sentVia, ...(!real && { devOtp: code }) };
 }
