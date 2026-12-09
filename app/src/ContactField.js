@@ -11,7 +11,7 @@ import { C, R } from './theme';
 // once confirmed it's locked.
 const toValue = (kind, raw) => (kind === 'email' ? raw.trim().toLowerCase() : toPhone(raw));
 
-const VIA = { sms: 'by SMS', whatsapp: 'on WhatsApp', email: 'by email' };
+const VIA = { whatsapp: 'on WhatsApp', email: 'by email' };
 
 export default function ContactField({ kind, value, verified, onVerified, style, hintColor = C.t3 }) {
   const [text, setText] = useState(kind === 'phone' ? phoneDigits(value) : value || ''), [sent, setSent] = useState(''), [code, setCode] = useState('');
@@ -21,7 +21,7 @@ export default function ContactField({ kind, value, verified, onVerified, style,
   const what = kind === 'email' ? 'email' : 'phone number';
   if (verified) return <LockedField value={value} hint={`Verified. You can log in with this ${what}.`} style={style} hintColor={hintColor} />;
 
-  // A phone's code (and its resend) goes on WhatsApp; the server never uses SMS for it.
+  // A phone's code (and its resend) goes on WhatsApp.
   const send = async resend => {
     const v = resend ? sent : toValue(kind, text);
     setBusy(true);

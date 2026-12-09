@@ -3,7 +3,7 @@ process.env.TZ = process.env.TZ || 'Asia/Kolkata'; // events are in Guwahati; Ve
 const crypto = require('crypto');
 const express = require('express'), cors = require('cors'), jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const { sendCode, channelReady, whatsappReady } = require('./notify');
+const { sendCode, channelReady } = require('./notify');
 const idv = require('./idverify');
 const geo = require('./geo');
 const { Schema, model } = mongoose;
@@ -202,16 +202,12 @@ const normId = raw => {
 
 // One-time codes (login, and verifying a phone/email added from Profile).
 // `key` names the code in the database; `to` is the phone/email it is sent to.
-// Real SMS/email when that channel is configured; in dev without a provider the code is 123456
-// and is returned to the app so you can test.
-// `channel`: for phones, 'whatsapp' asks for WhatsApp first; default is SMS first. Logins and Profile
-// both pass 'whatsapp' with `only`, so in practice phone codes go on WhatsApp and never by SMS.
-// `only`: send by that channel and nothing else (logging in with WhatsApp).
-async function issueCode(key, to, channel, only = false) {
-  const waOnly = only && channel === 'whatsapp' && !to.includes('@');
-  const real = waOnly ? whatsappReady() : channelReady(to);
-  if (!real && !DEV) throw fail(503, waOnly ? 'WhatsApp codes are not available right now. Log in with your email for now.'
-    : to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'Phone codes are not available right now. Try your email.');
+// Sent by email or WhatsApp when that channel is configured; in dev without a provider the code is
+// 123456 and is returned to the app so you can test.
+async function issueCode(key, to) {
+  const isEmail = to.includes('@'), real = channelReady(to);
+  if (!real && !DEV) throw fail(503, isEmail ? 'Email codes are not available right now. Try your phone number.'
+    : 'WhatsApp codes are not available right now. Log in with your email for now.');
   const code = real ? String(crypto.randomInt(100000, 1000000)) : '123456';
   // One step, so requests sent together can't each get a code: when a recent one exists the filter misses,
   // the upsert tries to insert a second document for this id, and the unique index refuses it (11000).
@@ -219,9 +215,9 @@ async function issueCode(key, to, channel, only = false) {
     await Otp.findOneAndUpdate({ id: key, sentAt: { $lte: new Date(Date.now() - RESEND_AFTER) } },
       { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
   } catch (e) { throw e.code === 11000 ? fail(429, 'Please wait a few seconds before asking for a new code') : e; }
-  let sentVia = to.includes('@') ? 'email' : channel === 'whatsapp' ? 'whatsapp' : 'sms';
+  let sentVia = isEmail ? 'email' : 'whatsapp';
   if (real) {
-    try { sentVia = await sendCode(to, code, channel === 'whatsapp' ? 'whatsapp' : 'sms', waOnly); }
+    try { sentVia = await sendCode(to, code); }
     catch (e) { await Otp.deleteOne({ id: key }); throw fail(502, e.message); }
   }
   return { ok: true, sentVia, ...(!real && { devOtp: code }) };
@@ -238,11 +234,11 @@ async function checkCode(key, code) {
 }
 const contactKey = v => (v.includes('@') ? 'email' : 'phone');
 
-// Login: a code to the email, or to the phone on WhatsApp (phone logins never use SMS);
+// Login: a code to the email, or to the phone on WhatsApp;
 // entering it signs in and marks that contact verified (locked).
 app.post('/auth/otp', wrap(async (req, res) => {
   const id = normId(req.body.id);
-  res.json(id.includes('@') ? await issueCode(id, id) : await issueCode(id, id, 'whatsapp', true));
+  res.json(await issueCode(id, id));
 }));
 app.post('/auth/verify', wrap(async (req, res) => {
   const id = normId(req.body.id);
@@ -295,7 +291,7 @@ const meView = u => {
   return { ...o, loginWith: loginKey(u), phoneVerified: isVerified(u, 'phone'), emailVerified: isVerified(u, 'email') };
 };
 
-// Add a phone/email from Profile: send a code to it (a phone's goes on WhatsApp only), then confirm.
+// Add a phone/email from Profile: send a code to it (a phone's goes on WhatsApp), then confirm.
 // Once verified it's locked.
 app.post('/me/contact/otp', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);
@@ -303,7 +299,7 @@ app.post('/me/contact/otp', auth, wrap(async (req, res) => {
   const value = normId(req.body.value), k = contactKey(value);
   if (isVerified(me, k)) throw fail(403, `Your ${k === 'email' ? 'email' : 'phone number'} is already verified and can't be changed.`);
   if (await User.exists({ _id: { $ne: me._id }, [k]: value })) throw fail(409, `That ${k === 'email' ? 'email' : 'phone number'} is already used by another account`);
-  res.json(k === 'email' ? await issueCode(`link:${me.id}:${value}`, value) : await issueCode(`link:${me.id}:${value}`, value, 'whatsapp', true));
+  res.json(await issueCode(`link:${me.id}:${value}`, value));
 }));
 app.post('/me/contact/verify', auth, wrap(async (req, res) => {
   const me = await User.findById(req.uid);

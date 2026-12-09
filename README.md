@@ -2,7 +2,7 @@
 
 ## Backend
 cd backend && cp .env.example .env   # put your MongoDB URI in .env
-npm install && npm start             # seeds demo events on first run. Without SMS/email keys, the dev OTP is always 123456. `npm test` checks the login code limits (needs a local MongoDB).
+npm install && npm start             # seeds demo events on first run. Without WhatsApp/email keys, the dev OTP is always 123456. `npm test` checks the login code limits (needs a local MongoDB).
 
 ## App (iOS, Android, web from one codebase)
 cd app && cp .env.example .env
@@ -17,8 +17,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 ### 1. Services you need
 - **MongoDB Atlas** cluster. In Network Access allow `0.0.0.0/0` (Vercel functions have no fixed IP). Copy the connection string.
 - **Login codes** (at least one):
-  - SMS with **Twilio**: Account SID, Auth Token, and a sender number or Messaging Service.
-    For Indian numbers, SMS must be DLT-registered (sender ID + template) or delivery will fail.
+  - WhatsApp with **Twilio**: see "Log in with WhatsApp" below.
   - Email from your own address (recommended): `SMTP_USER` + `SMTP_PASS`. For Gmail/Google Workspace, `SMTP_PASS` is an
     App Password (Google account -> Security -> 2-Step Verification -> App passwords). Other providers also need `SMTP_HOST`/`SMTP_PORT`.
   - Or email with **Resend**: API key, and a verified sending domain for `MAIL_FROM`.
@@ -46,7 +45,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 4. A Google sign-in finds the account with that Google id or that email, or creates a new one (email marked verified).
 
 ### Log in with WhatsApp
-- The login screen offers email or WhatsApp (and Google when set up). There is no SMS login: a phone number's code, and every resend, goes on WhatsApp only. The API enforces this too.
+- The login screen offers email or WhatsApp (and Google when set up). A phone number's code, and every resend, goes on WhatsApp.
 - Needs `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_FROM`. Real users also need `TWILIO_CONTENT_SID`: an approved WhatsApp authentication template whose `{{1}}` is the code. `backend/scripts/create-twilio-template.ps1` creates the template content and prints its SID. It then has to be submitted for WhatsApp approval in the Twilio Console.
 - Without WhatsApp set up, the API refuses WhatsApp login in production (503). Local dev uses the code 123456.
 
