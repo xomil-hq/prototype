@@ -2,7 +2,7 @@
 
 ## Backend
 cd backend && cp .env.example .env   # put your MongoDB URI in .env
-npm install && npm start             # seeds demo events on first run. Without WhatsApp/email keys, the dev OTP is always 123456. `npm test` checks the login code limits (needs a local MongoDB).
+npm install && npm start             # seeds demo events on first run. Without WhatsApp/email keys, the dev OTP is always 123456. `npm test` checks the login code limits and table seats (needs a local MongoDB).
 
 ## App (iOS, Android, web from one codebase)
 cd app && cp .env.example .env
@@ -47,6 +47,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 ### Log in with WhatsApp
 - The login screen offers email or WhatsApp (and Google when set up). A phone number's code, and every resend, goes on WhatsApp.
 - Needs `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_FROM`. Real users also need `TWILIO_CONTENT_SID`: an approved WhatsApp authentication template whose `{{1}}` is the code. `backend/scripts/create-twilio-template.ps1` creates the template content and prints its SID. It then has to be submitted for WhatsApp approval in the Twilio Console.
+- Limits: 30 seconds between codes, 3 tries per code, and 10 codes to one email or phone number in 24 hours (`CODES_PER_DAY` in `backend/server.js`).
 - Without WhatsApp set up, the API refuses WhatsApp login in production (503). Local dev uses the code 123456.
 
 ### Pods (table chats)

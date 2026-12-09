@@ -37,3 +37,38 @@ test('a code works once', async () => {
   assert.match(devOtp, /^\d{6}$/);
   assert.equal(count(await many(5, () => enter('c@test.com', devOtp)), 200), 1);
 });
+// Moves the last code's time back, so the next request isn't stopped by the 30-second wait.
+const skipWait = () => mongoose.model('Otp').updateMany({}, { sentAt: new Date(Date.now() - 60e3) });
+const DAILY = "You've asked for too many codes today. Try again tomorrow.";
+test('at most 10 codes in 24 hours', async () => {
+  let last;
+  for (let i = 0; i < 10; i++) {
+    last = await ask('d@test.com');
+    assert.equal(last.status, 200, `code ${i + 1}`);
+    assert.equal((await ask('d@test.com')).error, 'Please wait a few seconds before asking for a new code'); // doesn't count
+    await skipWait();
+  }
+  const over = await ask('d@test.com');
+  assert.equal(over.status, 429);
+  assert.equal(over.error, DAILY);
+  assert.equal((await ask('e@test.com')).status, 200, 'other people are not affected');
+  // Adding the same address to a profile shares the limit.
+  const { token } = await enter('e@test.com', last.devOtp);
+  const r = await fetch(base + '/me/contact/otp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ value: '9876543210' }) });
+  assert.equal(r.status, 200);
+  assert.equal((await mongoose.model('OtpDay').findById('+919876543210')).sent.length, 1);
+  assert.equal((await enter('d@test.com', last.devOtp)).status, 200, 'the last code still works');
+  // A day after the first code, one more can be sent.
+  await mongoose.model('OtpDay').updateOne({ _id: 'd@test.com' }, { $set: { 'sent.9': new Date(Date.now() - 25 * 3600e3) } });
+  assert.equal((await ask('d@test.com')).status, 200);
+  await skipWait();
+  assert.equal((await ask('d@test.com')).error, DAILY);
+});
+test('a code that could not be sent does not count', async t => {
+  const real = fetch;
+  Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'test', TWILIO_WHATSAPP_FROM: '+10000000000' });
+  globalThis.fetch = (url, o) => (String(url).startsWith('https://api.twilio.com') ? Promise.resolve(new Response('{}', { status: 500 })) : real(url, o));
+  t.after(() => { globalThis.fetch = real; process.env.TWILIO_ACCOUNT_SID = ''; });
+  assert.equal((await ask('9876500000')).status, 502);
+  assert.equal((await mongoose.model('OtpDay').findById('+919876500000')).sent.length, 0);
+});
