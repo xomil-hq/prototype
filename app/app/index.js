@@ -1,13 +1,31 @@
-import React, { useEffect } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Svg, { Circle } from 'react-native-svg';
 import { api } from '../src/api';
 import { Logo } from '../src/ui';
 import { C } from '../src/theme';
+import { useMotion } from '../src/motion';
 
-const MIN_SPLASH_MS = 1500; // the splash stays this long; the session check runs at the same time
+const MIN_SPLASH_MS = 2600; // the splash stays this long (one full expand and contract); the session check runs at the same time
+const HALF_MS = 1200; // time to expand, and again to contract
+
+// The circles, largest first: size (of the largest), smallest scale, colour and start delay. They start small,
+// expand to full size and contract again, the inner ones first, so the movement ripples outwards. They never
+// grow past full size, so they stay on the screen.
+const rings = () => [[1, 0.78, C.s2, 200], [165 / 210, 0.84, C.s3, 100], [120 / 210, 0.92, C.s1, 0]];
+function Ring({ size, from, color, delay }) {
+  const m = useMotion(), t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (m.level === 'off') return t.setValue(1); // Reduce Motion: still, at full size
+    const leg = toValue => Animated.timing(t, { toValue, duration: HALF_MS, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' });
+    const run = Animated.sequence([Animated.delay(delay), Animated.loop(Animated.sequence([leg(1), leg(0)]))]);
+    run.start();
+    return () => run.stop();
+  }, [m.level]);
+  const scale = t.interpolate({ inputRange: [0, 1], outputRange: [from, 1] });
+  return <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: color, transform: [{ scale }] }} />;
+}
 
 export default function Splash() {
   const router = useRouter();
@@ -31,9 +49,7 @@ export default function Splash() {
   const d = Math.min(420, width - 24, height - 24);
   return (
     <View style={{ flex: 1, backgroundColor: C.s1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <Svg width={d} height={d} style={{ position: 'absolute' }} viewBox="0 0 420 420">
-        <Circle cx="210" cy="210" r="210" fill={C.s2} /><Circle cx="210" cy="210" r="165" fill={C.s3} /><Circle cx="210" cy="210" r="120" fill={C.s1} />
-      </Svg>
+      {rings().map(([k, from, color, delay]) => <Ring key={k} size={d * k} from={from} color={color} delay={delay} />)}
       <Logo />
     </View>
   );
