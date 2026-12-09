@@ -1,11 +1,8 @@
-// Sends one-time codes by SMS (Twilio) or email (Gmail/SMTP or Resend).
+// Sends one-time codes by WhatsApp (Twilio) or email (Gmail/SMTP or Resend).
 // A channel is "configured" when its environment variables are set:
-//   Phone, by WhatsApp (Twilio): TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (your WhatsApp sender,
+//   Phone, by WhatsApp: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (your WhatsApp sender,
 //          or the sandbox number +14155238886). For real users add TWILIO_CONTENT_SID: an approved
 //          authentication template whose variable {{1}} is the code.
-//   Phone codes go by SMS first; if SMS isn't set up or fails, WhatsApp is used. A resend can ask for
-//   WhatsApp first (channel 'whatsapp'), falling back to SMS.
-//   Phone, by SMS (Twilio):      TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM (a Twilio number) or TWILIO_MESSAGING_SERVICE_SID
 //   Email, option 1 (no domain needed): SMTP_USER + SMTP_PASS. Defaults to Gmail (smtp.gmail.com:465);
 //          SMTP_PASS is a Google *App Password* (needs 2-Step Verification on that Google account).
 //          Optional: SMTP_HOST, SMTP_PORT, MAIL_FROM (defaults to "6Flames <SMTP_USER>").
@@ -13,17 +10,13 @@
 const nodemailer = require('nodemailer');
 
 const env = process.env;
-const twilioReady = () => !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN);
-const whatsappReady = () => twilioReady() && !!env.TWILIO_WHATSAPP_FROM;
-const smsOnlyReady = () => twilioReady() && !!(env.TWILIO_FROM || env.TWILIO_MESSAGING_SERVICE_SID);
-const smsReady = () => whatsappReady() || smsOnlyReady(); // any way to reach a phone
+const whatsappReady = () => !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_WHATSAPP_FROM);
 const smtpReady = () => !!(env.SMTP_USER && env.SMTP_PASS);
 const resendReady = () => !!(env.RESEND_API_KEY && env.MAIL_FROM);
 const emailReady = () => smtpReady() || resendReady();
 const isEmail = id => id.includes('@');
-const channelReady = id => (isEmail(id) ? emailReady() : smsReady());
+const channelReady = id => (isEmail(id) ? emailReady() : whatsappReady());
 
-// One Twilio Messages call for both channels. WhatsApp numbers are prefixed "whatsapp:".
 // Twilio wants full international numbers (E.164). The API stores Indian numbers as +91XXXXXXXXXX;
 // this also covers a bare 10-digit number so nothing is ever sent without the country code.
 const e164 = n => {
@@ -38,21 +31,15 @@ const TWILIO_ERRORS = {
   63016: ['Outside the 24h window: WhatsApp needs an approved template. Set TWILIO_CONTENT_SID.', 'WhatsApp codes aren’t set up yet. Please log in with your email for now.'],
   63015: ['This number has not joined the WhatsApp sandbox (send "join <code>" to the sandbox number first).', 'This number hasn’t joined our WhatsApp test yet. Please log in with your email for now.'],
   63007: ['TWILIO_WHATSAPP_FROM is not a WhatsApp sender on this Twilio account.', 'WhatsApp codes aren’t set up yet. Please log in with your email for now.'],
-  572006: ['Twilio trial accounts can only send predefined SMS templates. Upgrade the account or set TWILIO_SMS_CONTENT_SID.', 'SMS codes aren’t available yet. Try WhatsApp or log in with your email.'],
-  21608: ['Twilio trial accounts can only send SMS to verified numbers (Console > Verified Caller IDs).', 'SMS codes aren’t available for this number yet. Try WhatsApp or log in with your email.'],
   21211: ['Invalid "To" number.', 'That phone number doesn’t look right. Check it and try again.'],
 };
 
-async function sendPhone(to, code, text, wa) {
+async function sendWhatsapp(to, code) {
   const num = e164(to);
-  const body = new URLSearchParams({ To: wa ? 'whatsapp:' + num : num });
-  // A Content template (HX...) with the code as variable {{1}}. WhatsApp requires one; SMS can use one too.
-  const tpl = wa ? env.TWILIO_CONTENT_SID : env.TWILIO_SMS_CONTENT_SID;
-  if (tpl) { body.set('ContentSid', tpl); body.set('ContentVariables', JSON.stringify({ 1: code })); }
-  else body.set('Body', text);
-  if (wa) body.set('From', 'whatsapp:' + e164(env.TWILIO_WHATSAPP_FROM.replace(/^whatsapp:/, '')));
-  else if (env.TWILIO_MESSAGING_SERVICE_SID) body.set('MessagingServiceSid', env.TWILIO_MESSAGING_SERVICE_SID);
-  else body.set('From', e164(env.TWILIO_FROM));
+  const body = new URLSearchParams({ To: 'whatsapp:' + num, From: 'whatsapp:' + e164(env.TWILIO_WHATSAPP_FROM.replace(/^whatsapp:/, '')) });
+  // WhatsApp needs a Content template (HX...) with the code as variable {{1}}.
+  if (env.TWILIO_CONTENT_SID) { body.set('ContentSid', env.TWILIO_CONTENT_SID); body.set('ContentVariables', JSON.stringify({ 1: code })); }
+  else body.set('Body', `Your 6Flames code is ${code}. It expires in 10 minutes.`);
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Messages.json`, {
     method: 'POST', body,
     headers: { Authorization: 'Basic ' + Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString('base64') },
@@ -60,8 +47,8 @@ async function sendPhone(to, code, text, wa) {
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
     const known = TWILIO_ERRORS[j.code];
-    console.error('Twilio send failed', wa ? '(whatsapp)' : '(sms)', 'to +' + num.slice(1, 3) + '******' + num.slice(-2), r.status, j.code, j.message, known ? '-> ' + known[0] : '');
-    throw new Error(known ? known[1] : wa ? 'Could not send the WhatsApp code. Check the number has WhatsApp and try again.' : 'Could not send the SMS. Check the number and try again.');
+    console.error('Twilio send failed', 'to +' + num.slice(1, 3) + '******' + num.slice(-2), r.status, j.code, j.message, known ? '-> ' + known[0] : '');
+    throw new Error(known ? known[1] : 'Could not send the WhatsApp code. Check the number has WhatsApp and try again.');
   }
 }
 
@@ -102,21 +89,11 @@ async function sendResend(to, code) {
   }
 }
 
-// Sends the code and returns the channel used: 'email' | 'sms' | 'whatsapp'.
-// For phones, `prefer` sets the order ('sms' default, 'whatsapp' for resends); if the first channel
-// isn't set up or fails, the other is tried. `only` (WhatsApp login) uses that channel and nothing else.
-async function sendCode(id, code, prefer = 'sms', only = false) {
-  if (isEmail(id)) { await (smtpReady() ? sendSmtp(id, code) : sendResend(id, code)); return 'email'; }
-  const text = `Your 6Flames code is ${code}. It expires in 10 minutes.`;
-  const order = (prefer === 'whatsapp' ? ['whatsapp', 'sms'] : ['sms', 'whatsapp'])
-    .filter(c => (c === 'whatsapp' ? whatsappReady() : smsOnlyReady()))
-    .filter(c => !only || c === prefer);
-  let lastErr;
-  for (const c of order) {
-    try { await sendPhone(id, code, text, c === 'whatsapp'); return c; }
-    catch (e) { lastErr = e; }
-  }
-  throw lastErr || new Error(only && prefer === 'whatsapp' ? 'WhatsApp codes are not available right now. Log in with your email for now.' : 'Phone codes are not available right now.');
+// Sends the code and returns the channel used: 'email' | 'whatsapp'.
+async function sendCode(id, code) {
+  if (!isEmail(id)) { await sendWhatsapp(id, code); return 'whatsapp'; }
+  await (smtpReady() ? sendSmtp(id, code) : sendResend(id, code));
+  return 'email';
 }
 
-module.exports = { sendCode, channelReady, whatsappReady };
+module.exports = { sendCode, channelReady };

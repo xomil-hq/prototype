@@ -11,7 +11,7 @@ import { C } from '../src/theme';
 
 export default function Login() {
   const router = useRouter();
-  // Two ways in with a code: email, or a phone number on WhatsApp (no SMS). Plus Google when it's set up.
+  // Two ways in with a code: email, or a phone number on WhatsApp. Plus Google when it's set up.
   const [mode, setMode] = useState('email'), [val, setVal] = useState(''), [busy, setBusy] = useState(false), [touched, setTouched] = useState(false);
   const wa = mode === 'whatsapp';
   const error = wa ? phoneError(val) : emailError(val);
@@ -19,10 +19,9 @@ export default function Login() {
     setTouched(true);
     if (error) return;
     const id = wa ? toPhone(val) : val.trim().toLowerCase();
-    // WhatsApp login: the code goes on WhatsApp only (no SMS fallback), and so do resends.
     setBusy(true);
     try {
-      const r = await api('/auth/otp', { method: 'POST', body: { id, ...(wa && { channel: 'whatsapp', only: true }) } });
+      const r = await api('/auth/otp', { method: 'POST', body: { id } });
       router.push({ pathname: '/otp', params: { id, dev: r.devOtp || '', via: r.sentVia || '' } });
     }
     catch (e) { Alert.alert('Oops', e.message); } finally { setBusy(false); }

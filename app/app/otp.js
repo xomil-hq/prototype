@@ -7,15 +7,15 @@ import { api, setToken } from '../src/api';
 import { C } from '../src/theme';
 
 const RESEND_SECONDS = 30;
-// How the code went out, in words: "by SMS", "on WhatsApp", "by email".
-const sentText = via => ({ sms: 'by SMS', whatsapp: 'on WhatsApp', email: 'by email' }[via] || '');
+// How the code went out, in words: "on WhatsApp", "by email".
+const sentText = via => ({ whatsapp: 'on WhatsApp', email: 'by email' }[via] || '');
 
 export default function Otp() {
   const router = useRouter(), { id, dev, via: firstVia } = useLocalSearchParams();
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [wait, setWait] = useState(RESEND_SECONDS);
   const [devCode, setDevCode] = useState(dev), [via, setVia] = useState(firstVia || '');
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); }, [wait]);
-  // Phone logins are WhatsApp-only, so a phone's code and its resends always go on WhatsApp.
+  // A phone's code, and its resends, go on WhatsApp.
   const isPhone = !String(id || '').includes('@');
   const go = async () => {
     setBusy(true);
@@ -27,7 +27,7 @@ export default function Otp() {
   };
     const resend = async () => {
     try {
-      const r = await api('/auth/otp', { method: 'POST', body: { id, ...(isPhone && { channel: 'whatsapp', only: true }) } });
+      const r = await api('/auth/otp', { method: 'POST', body: { id } });
       setDevCode(r.devOtp || ''); setVia(r.sentVia || ''); setWait(RESEND_SECONDS); setCode('');
     } catch (e) { Alert.alert('Could not resend', e.message); }
   };
