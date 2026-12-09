@@ -34,11 +34,11 @@ export default function Otp() {
   return (
     <Screen><View style={{ gap: 24, paddingTop: 40 }}>
       <Logo /><T>Confirm OTP</T>
-      <T size={12} color={C.t2}>We sent a 4-digit code {sentText(via) || (isPhone ? 'on WhatsApp' : 'by email')} to {id}.</T>
-      <Field value={code} onChangeText={v => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4} placeholder="••••" autoComplete="one-time-code" textContentType="oneTimeCode"
-        onSubmitEditing={() => code.length === 4 && go()} style={{ textAlign: 'center', letterSpacing: 12, fontSize: 22, alignSelf: 'center', width: 200 }} />
+      <T size={12} color={C.t2}>We sent a 6-digit code {sentText(via) || (isPhone ? 'on WhatsApp' : 'by email')} to {id}.</T>
+      <Field value={code} onChangeText={v => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} placeholder="••••••" autoComplete="one-time-code" textContentType="oneTimeCode"
+        onSubmitEditing={() => code.length === 6 && go()} style={{ textAlign: 'center', letterSpacing: 12, fontSize: 22, alignSelf: 'center', width: 200 }} />
       {devCode ? <T size={11}>Dev mode: your code is {devCode}</T> : null}
-      <Btn icon="arrow-right" onPress={go} disabled={code.length < 4 || busy} />
+      <Btn icon="arrow-right" onPress={go} disabled={code.length < 6 || busy} />
       <Pressable onPress={resend} disabled={wait > 0} style={{ alignSelf: 'center' }}>
         <T size={12} color={wait > 0 ? C.t2 : C.t1} style={{ textDecorationLine: wait > 0 ? 'none' : 'underline' }}>
           {wait > 0 ? `Didn't get it? Resend in ${wait}s` : isPhone ? 'Resend code on WhatsApp' : 'Resend code'}</T>

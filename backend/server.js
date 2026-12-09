@@ -12,7 +12,7 @@ if (!DEV && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32))
   throw new Error('JWT_SECRET must be set to a random string of at least 32 characters in production');
 const SECRET = process.env.JWT_SECRET || 'dev-secret';
 // Demo people (Radhika, Andy...) are only added when SEED_DEMO=true, so a deployment running in
-// development mode (dev login code 1234) doesn't fill a real database with fake users.
+// development mode (dev login code 123456) doesn't fill a real database with fake users.
 const SEED_DEMO = process.env.SEED_DEMO === 'true';
 const PENDING_MS = 24 * 60 * 60e3; // sign-ups that never enter a name are removed after 24h
 
@@ -106,7 +106,7 @@ const Otp = model('Otp', new Schema({
   id: { type: String, unique: true }, hash: String, attempts: { type: Number, default: 0 },
   sentAt: Date, expiresAt: { type: Date, index: { expires: 0 } } }));
 const hashCode = (id, code) => crypto.createHmac('sha256', SECRET).update(id + ':' + code).digest('hex');
-const OTP_TTL = 10 * 60e3, RESEND_AFTER = 30e3, MAX_ATTEMPTS = 5;
+const OTP_TTL = 10 * 60e3, RESEND_AFTER = 30e3, MAX_ATTEMPTS = 3;
 
 // 6Flames IDs: 6 characters from an alphabet without look-alikes (no 0/O, 1/I/L), e.g. "K7M2Q9".
 const ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -202,7 +202,7 @@ const normId = raw => {
 
 // One-time codes (login, and verifying a phone/email added from Profile).
 // `key` names the code in the database; `to` is the phone/email it is sent to.
-// Real SMS/email when that channel is configured; in dev without a provider the code is 1234
+// Real SMS/email when that channel is configured; in dev without a provider the code is 123456
 // and is returned to the app so you can test.
 // `channel`: for phones, 'whatsapp' asks for WhatsApp first; default is SMS first. Logins and Profile
 // both pass 'whatsapp' with `only`, so in practice phone codes go on WhatsApp and never by SMS.
@@ -212,10 +212,13 @@ async function issueCode(key, to, channel, only = false) {
   const real = waOnly ? whatsappReady() : channelReady(to);
   if (!real && !DEV) throw fail(503, waOnly ? 'WhatsApp codes are not available right now. Log in with your email for now.'
     : to.includes('@') ? 'Email codes are not available right now. Try your phone number.' : 'Phone codes are not available right now. Try your email.');
-  const prev = await Otp.findOne({ id: key });
-  if (prev && Date.now() - prev.sentAt < RESEND_AFTER) throw fail(429, 'Please wait a few seconds before asking for a new code');
-  const code = real ? String(crypto.randomInt(1000, 10000)) : '1234';
-  await Otp.findOneAndUpdate({ id: key }, { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
+  const code = real ? String(crypto.randomInt(100000, 1000000)) : '123456';
+  // One step, so requests sent together can't each get a code: when a recent one exists the filter misses,
+  // the upsert tries to insert a second document for this id, and the unique index refuses it (11000).
+  try {
+    await Otp.findOneAndUpdate({ id: key, sentAt: { $lte: new Date(Date.now() - RESEND_AFTER) } },
+      { hash: hashCode(key, code), attempts: 0, sentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL) }, { upsert: true });
+  } catch (e) { throw e.code === 11000 ? fail(429, 'Please wait a few seconds before asking for a new code') : e; }
   let sentVia = to.includes('@') ? 'email' : channel === 'whatsapp' ? 'whatsapp' : 'sms';
   if (real) {
     try { sentVia = await sendCode(to, code, channel === 'whatsapp' ? 'whatsapp' : 'sms', waOnly); }
@@ -224,15 +227,14 @@ async function issueCode(key, to, channel, only = false) {
   return { ok: true, sentVia, ...(!real && { devOtp: code }) };
 }
 async function checkCode(key, code) {
-  const otp = await Otp.findOne({ id: key });
-  if (!otp || otp.expiresAt < new Date()) throw new Error('This code has expired. Ask for a new one.');
-  if (otp.attempts >= MAX_ATTEMPTS) { await Otp.deleteOne({ id: key }); throw fail(429, 'Too many wrong codes. Ask for a new one.'); }
+  // The try is counted before the code is compared, so guesses sent together can't get past the limit.
+  const otp = await Otp.findOneAndUpdate({ id: key, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_ATTEMPTS } }, { $inc: { attempts: 1 } });
+  if (!otp) throw await Otp.exists({ id: key, expiresAt: { $gt: new Date() } })
+    ? fail(429, 'Too many wrong codes. Ask for a new one.') : new Error('This code has expired. Ask for a new one.');
   const given = Buffer.from(hashCode(key, String(code || ''))), want = Buffer.from(otp.hash);
-  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) {
-    await Otp.updateOne({ id: key }, { $inc: { attempts: 1 } });
-    throw new Error('Invalid code');
-  }
-  await Otp.deleteOne({ id: key });
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) throw new Error('Invalid code');
+  // Only the request that removes the code gets in, so it works once.
+  if (!(await Otp.deleteOne({ _id: otp._id, hash: otp.hash })).deletedCount) throw new Error('This code has expired. Ask for a new one.');
 }
 const contactKey = v => (v.includes('@') ? 'email' : 'phone');
 
