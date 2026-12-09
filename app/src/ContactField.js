@@ -55,14 +55,14 @@ export default function ContactField({ kind, value, verified, onVerified, style,
       {!sent && <FieldError msg={touched && text ? error : ''} />}
       {sent ? (
         <View style={{ gap: 6, padding: 10, borderRadius: R.s, backgroundColor: C.s1 }}>
-          <T size={11} color={C.t1} style={{ textAlign: 'left' }}>Enter the 4-digit code we sent {VIA[via] ? VIA[via] + ' ' : ''}to {sent}.</T>
+          <T size={11} color={C.t1} style={{ textAlign: 'left' }}>Enter the 6-digit code we sent {VIA[via] ? VIA[via] + ' ' : ''}to {sent}.</T>
           {dev ? <T size={11} style={{ textAlign: 'left' }}>Dev mode: your code is {dev}</T> : null}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              <Field value={code} onChangeText={v => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={4} placeholder="••••"
+              <Field value={code} onChangeText={v => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} placeholder="••••••"
                 autoComplete="one-time-code" style={{ textAlign: 'center', letterSpacing: 8 }} />
             </View>
-            <Small label="Confirm" onPress={confirm} disabled={busy || code.length < 4} />
+            <Small label="Confirm" onPress={confirm} disabled={busy || code.length < 6} />
           </View>
           <Pressable onPress={() => send(true)} disabled={busy}><T size={11} color={C.t2} style={{ textAlign: 'left', textDecorationLine: 'underline' }}>
             {kind === 'phone' ? "Didn't get it? Resend on WhatsApp" : 'Resend code'}</T></Pressable>

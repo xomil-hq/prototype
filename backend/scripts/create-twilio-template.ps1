@@ -14,7 +14,7 @@ $auth = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${
 $body = @{
   friendly_name = "sixflames_login_code"
   language      = "en"
-  variables     = @{ "1" = "1234" }
+  variables     = @{ "1" = "123456" }
   types         = @{ "twilio/text" = @{ body = "Your 6Flames code is {{1}}. It expires in 10 minutes." } }
 } | ConvertTo-Json -Depth 5
 
