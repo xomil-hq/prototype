@@ -40,6 +40,7 @@ export default function EventDetail() {
   useFocusEffect(load);
   if (!ev) return <Screen bg={C.bg}><T color={C.t1}>Loading…</T></Screen>;
   const booked = !!ev.booking, invited = ev.booking?.invited?.length || 0, multi = ev.stops.length > 1;
+  const started = !!ev.date && new Date(ev.date) <= new Date(); // no more bookings
   const cancel = () => confirm('Cancel your booking for this table?', async () => {
     try { await api(`/events/${id}/book`, { method: 'DELETE' }); load(); } catch (e) { Alert.alert('Oops', e.message); }
   });
@@ -68,7 +69,7 @@ export default function EventDetail() {
           </View>))}
       </Panel>);
   const actions = (<>
-      {ev.seats < 1 && !booked && <T color={C.t1}>No seats left.</T>}
+      {started && !booked ? <T color={C.t1}>This table has already started.</T> : ev.seats < 1 && !booked && <T color={C.t1}>No seats left.</T>}
       {booked ? (
         <View style={{ gap: 12 }}>
         <Btn label="Open table chat" icon="message-circle" style={{ alignSelf: 'stretch' }} onPress={() => router.push('/pod/' + id)} />
@@ -77,7 +78,7 @@ export default function EventDetail() {
           <Btn label="Invite" icon="user-plus" secondary onPress={invite} />
         </View>
         </View>
-      ) : multi ? (
+      ) : started ? null : multi ? (
         <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center', alignItems: 'center' }}>
           <IconBtn name="x" size={44} label="Not for me" onPress={() => router.push('/decline?id=' + id)} />
           <Btn label="Invite" icon="user-plus" secondary style={{ minWidth: 0 }} onPress={invite} />

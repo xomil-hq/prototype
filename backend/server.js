@@ -419,8 +419,14 @@ app.get('/events/:id', auth, wrap(async (req, res) => {
 app.post('/events/:id/book', auth, wrap(async (req, res) => {
   // Payment is MOCKED: wire a real gateway (Razorpay etc.) here before charging anyone.
   if (await Booking.exists({ user: req.uid, event: req.params.id, status: 'confirmed' })) throw new Error('You already have a seat at this table');
-  const ev = await Event.findOneAndUpdate({ _id: req.params.id, seats: { $gt: 0 } }, { $inc: { seats: -1 } }, { new: true });
-  if (!ev) throw new Error('No seats left');
+  // Takes the seat only if the table hasn't started (a table without a date can always be booked).
+  const ev = await Event.findOneAndUpdate({ _id: req.params.id, seats: { $gt: 0 }, $or: [{ date: null }, { date: { $gt: new Date() } }] },
+    { $inc: { seats: -1 } }, { new: true });
+  if (!ev) {
+    const t = await Event.findById(req.params.id, 'date');
+    if (!t) throw fail(404, 'Event not found');
+    throw new Error(t.date && +t.date <= Date.now() ? 'This table has already started' : 'No seats left');
+  }
   const off = { drink10: 0.1, meal20: 0.2 }[req.body.giftCard] || 0;
   const b = await Booking.create({ user: req.uid, event: ev.id, amount: Math.round(ev.price * (1 - off)), method: req.body.method });
   // Booking your own seat answers any open invites to this table, so their held seats go back.
