@@ -51,7 +51,7 @@ Deploy as **two Vercel projects** from this repo: the API (`backend/`) and the w
 
 ### Pods (table chats)
 - Every event has a group chat for everyone with a seat (their own booking or an invite). Open it from the **Pods** tab or **Open table chat** on a booked event.
-- People see first names only. Someone who cancels their booking can still read the chat but can't post. Messages are up to 500 characters, at most one every 2 seconds.
+- People see first names only. Someone who cancels their booking, or leaves as a guest, can still read the chat but can't post. Messages are up to 500 characters, at most one every 2 seconds.
 - A chat opens 3 hours before its table starts. Until then the pod shows who's seated and the plan, the Pods list says when the chat opens, and posting is refused (`CHAT_OPENS_BEFORE_MS` in `backend/server.js`). Seat notes written earlier appear once it opens.
 - The app checks for new messages every 4 seconds while a chat is open (no websockets needed on Vercel).
 - Set an event's `prompts` (a list of short questions) to show conversation starters; events without them show three default questions.
@@ -74,7 +74,8 @@ photo and XML are never stored or logged. Others see a Verified badge (profile, 
 Each booking can bring **one** person. Inviting a Flame asks them first: they see the invite on Home (and in
 Notifications -> Table Invites) and accept or decline. Their seat is held while they decide; declining, you taking the
 invite back, or you giving up your own seat returns it, and then you can invite someone else. Once your guest has
-accepted, your invite is used. Accepting seats them and opens the table chat. Someone who has blocked you never
+accepted, your invite is used, unless they leave the table (event -> **Leave table**): their seat goes back and you can
+invite someone else. Accepting seats them and opens the table chat. Someone who has blocked you never
 receives your invite (and it doesn't use up yours). Change `INVITES_PER_BOOKING` in `backend/server.js` to allow more.
 
 ### Maps (where you're going)

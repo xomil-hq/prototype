@@ -66,7 +66,8 @@ const Booking = model('Booking', new Schema({
   { timestamps: true }));
 // Table invites. Inviting a Flame asks them first: they accept or decline. A seat is held for them while
 // they decide; declining, or the inviter taking the invite back, returns it. Accepting seats them
-// (added to the inviter's booking.invited). Status: pending | accepted | declined | withdrawn.
+// (added to the inviter's booking.invited). Status: pending | accepted | declined | withdrawn | left
+// (accepted, then gave up the seat).
 const inviteSchema = new Schema({
   event: { type: Schema.Types.ObjectId, ref: 'Event' }, from: { type: Schema.Types.ObjectId, ref: 'User' },
   to: { type: Schema.Types.ObjectId, ref: 'User' }, status: { type: String, default: 'pending' }, answeredAt: Date },
@@ -414,7 +415,9 @@ app.get('/events/:id', auth, wrap(async (req, res) => {
   const ev = await Event.findById(req.params.id);
   if (!ev) throw new Error('Event not found');
   const booking = await Booking.findOne({ user: req.uid, event: ev.id, status: 'confirmed' }).populate('invited', PUBLIC);
-  res.json({ ...publicEvent(ev), booking, pending: booking ? await pendingInvitees(ev.id, req.uid) : [] });
+  // `guest`: seated through a Flame's invite rather than their own booking.
+  const guest = !!(await Booking.exists({ invited: req.uid, event: ev.id, status: 'confirmed' }));
+  res.json({ ...publicEvent(ev), booking, guest, pending: booking ? await pendingInvitees(ev.id, req.uid) : [] });
 }));
 app.post('/events/:id/book', auth, wrap(async (req, res) => {
   // Payment is MOCKED: wire a real gateway (Razorpay etc.) here before charging anyone.
@@ -435,9 +438,18 @@ app.post('/events/:id/book', auth, wrap(async (req, res) => {
   await systemMessage(ev.id, req.uid, 'took a seat');
   res.json({ booking: b, event: open.length ? await Event.findById(ev.id) : ev });
 }));
+// Give up your seat: cancels your own booking, or leaves the table if a Flame's invite seated you.
 app.delete('/events/:id/book', auth, wrap(async (req, res) => {
   const b = await Booking.findOneAndUpdate({ user: req.uid, event: req.params.id, status: 'confirmed' }, { status: 'cancelled' }, { new: true });
-  if (!b) throw new Error('No booking to cancel');
+  if (!b) {
+    // One step, so leaving twice can't return the seat twice. The host keeps their seat and can invite again.
+    const host = await Booking.findOneAndUpdate({ event: req.params.id, status: 'confirmed', invited: req.uid }, { $pull: { invited: req.uid } });
+    if (!host) throw new Error('No booking to cancel');
+    await Event.updateOne({ _id: req.params.id }, { $inc: { seats: 1 } });
+    await Invite.updateMany({ event: req.params.id, to: req.uid, status: 'accepted' }, { status: 'left' });
+    await systemMessage(req.params.id, req.uid, 'gave up their seat');
+    return res.json({ ok: true });
+  }
   // Your seat, the seats of Flames who joined through you (they leave with you), and seats held for
   // invites still waiting for an answer all go back.
   let held = 0;
@@ -605,8 +617,9 @@ async function seatedIds(eventId) {
 async function podAccess(eventId, uid) {
   if (!mongoose.isValidObjectId(eventId)) return null;
   if ((await seatedIds(eventId)).includes(String(uid))) return 'seated';
-  // Gave up their seat, or was invited to a booking that was later cancelled.
-  return (await Booking.exists({ event: eventId, status: 'cancelled', $or: [{ user: uid }, { invited: uid }] })) ? 'left' : null;
+  // Gave up their seat (booked or as a guest), or was invited to a booking that was later cancelled.
+  return (await Booking.exists({ event: eventId, status: 'cancelled', $or: [{ user: uid }, { invited: uid }] }))
+    || (await Invite.exists({ event: eventId, to: uid, status: 'left' })) ? 'left' : null;
 }
 const msgOut = (m, names) => ({ _id: m._id, user: m.user, name: names[String(m.user)] || 'Someone', text: m.text, system: !!m.system, at: m.createdAt });
 
@@ -619,6 +632,8 @@ app.get('/pods', auth, wrap(async (req, res) => {
     const k = String(b.event._id), seated = b.status === 'confirmed';
     if (!byEvent[k] || seated) byEvent[k] = { event: b.event, status: seated ? 'seated' : 'left' };
   }
+  for (const i of await Invite.find({ to: req.uid, status: 'left' }).populate('event'))
+    if (i.event) byEvent[String(i.event._id)] ||= { event: i.event, status: 'left' };
   const now = Date.now() - 6 * 3600e3; // a table counts as "coming up" until a few hours after it starts
   const out = await Promise.all(Object.values(byEvent).map(async ({ event, status }) => {
     const [last, people] = await Promise.all([

@@ -41,3 +41,38 @@ test('a table that is still to come can be booked, and a full one says so', asyn
   assert.equal((await call(cat.token, 'POST', `/events/${ev.id}/book`, {})).body.error, 'No seats left');
   assert.equal(await seats(ev), 0);
 });
+// A table with a host and a guest who accepted the host's invite.
+const hostAndGuest = async (host, guest) => {
+  const h = await person(host), g = await person(guest), ev = await table(HOUR);
+  await call(h.token, 'POST', `/events/${ev.id}/book`, {});
+  await call(h.token, 'POST', `/events/${ev.id}/invite`, { uids: [g.id] });
+  const [inv] = (await call(g.token, 'GET', '/invites')).body;
+  assert.equal((await call(g.token, 'POST', `/invites/${inv._id}/accept`)).status, 200);
+  return { h, g, ev };
+};
+test('an invited guest can leave: one seat goes back and the host can invite someone else', async () => {
+  const { h, g, ev } = await hostAndGuest('Dan', 'Eve');
+  assert.equal(await seats(ev), 4);
+  assert.equal((await call(g.token, 'GET', `/events/${ev.id}`)).body.guest, true);
+  // Leaving twice at once (a double tap) returns the seat only once.
+  const tries = await Promise.all([1, 2, 3].map(() => call(g.token, 'DELETE', `/events/${ev.id}/book`)));
+  assert.deepEqual(tries.map(r => r.status).sort(), [200, 400, 400]);
+  assert.equal(await seats(ev), 5);
+  assert.equal((await call(g.token, 'GET', `/events/${ev.id}`)).body.guest, false);
+  const mine = (await call(h.token, 'GET', `/events/${ev.id}`)).body.booking;
+  assert.equal(mine.status, 'confirmed', 'the host keeps their seat');
+  assert.equal(mine.invited.length, 0);
+  const fay = await person('Fay');
+  assert.equal((await call(h.token, 'POST', `/events/${ev.id}/invite`, { uids: [fay.id] })).status, 200);
+  // The table's chat stays in the guest's list, read-only, like it does after cancelling a booking.
+  assert.equal((await call(g.token, 'GET', '/pods')).body[0]?.status, 'left');
+  const pod = await call(g.token, 'GET', `/events/${ev.id}/pod`);
+  assert.equal(pod.status, 200);
+  assert.equal(pod.body.seated, false);
+});
+test('a host who cancels after their guest left gives back only their own seat', async () => {
+  const { h, g, ev } = await hostAndGuest('Gus', 'Hal');
+  await call(g.token, 'DELETE', `/events/${ev.id}/book`);
+  await call(h.token, 'DELETE', `/events/${ev.id}/book`);
+  assert.equal(await seats(ev), 6);
+});
